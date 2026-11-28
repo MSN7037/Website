@@ -6,9 +6,7 @@ import {
   Cloud,
   Download,
   LayoutDashboard,
-  LogOut,
   Menu,
-  MessageSquare,
   Minus,
   Moon,
   Pencil,
@@ -23,10 +21,8 @@ import type {
   CourseProfile,
   DailyProgressRecord,
   DailyQuote,
-  LocalAccountSession,
   MathChapter,
   StudyLog,
-  TutorMessage,
 } from './types/math';
 import {
   buildCsvReport,
@@ -47,7 +43,6 @@ import {
   initFirebaseAuth,
   saveDailyProgressToCloud,
   saveProfileToCloud,
-  saveTutorMessageToCloud,
   signInWithGoogleWorkspace,
   signOutUser,
   subscribeToUserData,
@@ -57,12 +52,10 @@ import {
 import { QuoteBanner } from './components/QuoteBanner';
 import { EfficiencyBar } from './components/EfficiencyBar';
 import { DailyStreakCard } from './components/DailyStreakCard';
-import { AuthView } from './components/AuthView';
 import { TrendCharts } from './components/TrendCharts';
 import { SyllabusView } from './components/SyllabusView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { WorkspacePanel } from './components/WorkspacePanel';
-import { AiCoachView } from './components/AiCoachView';
 import { ChapterModal } from './components/ChapterModal';
 import { StudyLogModal } from './components/StudyLogModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -70,14 +63,12 @@ import { CourseSettingsModal } from './components/CourseSettingsModal';
 import { MathTrackLogo } from './components/MathTrackLogo';
 
 const STORAGE_KEY = 'mathtrack_state_v2';
-const SESSION_KEY = 'mathtrack_session_v1';
 
 interface LocalState {
   profile: CourseProfile;
   chapters: MathChapter[];
   logs: StudyLog[];
   dailyRecords: DailyProgressRecord[];
-  messages: TutorMessage[];
 }
 
 function loadInitialLocalState(): LocalState {
@@ -91,7 +82,6 @@ function loadInitialLocalState(): LocalState {
           chapters: parsed.chapters,
           logs: parsed.logs,
           dailyRecords: Array.isArray(parsed.dailyRecords) ? parsed.dailyRecords : [],
-          messages: Array.isArray(parsed.messages) ? parsed.messages : [],
         };
       }
     }
@@ -103,37 +93,7 @@ function loadInitialLocalState(): LocalState {
     chapters: INITIAL_CHAPTERS,
     logs: createInitialStudyLogs(),
     dailyRecords: [],
-    messages: [],
   };
-}
-
-function loadInitialSession(): LocalAccountSession | null {
-  try {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1') {
-        return {
-          mode: 'local',
-          studentName: 'Muhammad Shayan Nawab',
-          signedInAt: new Date().toISOString(),
-        };
-      }
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<LocalAccountSession>;
-        if (parsed.studentName && (parsed.mode === 'local' || parsed.mode === 'google')) {
-          return {
-            mode: parsed.mode,
-            studentName: parsed.studentName,
-            signedInAt: parsed.signedInAt ?? new Date().toISOString(),
-          };
-        }
-      }
-    }
-  } catch {
-    // Ignore invalid session JSON
-  }
-  return null;
 }
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -141,7 +101,6 @@ const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ComponentType
   { id: 'syllabus', label: 'Chapters', icon: BookOpen },
   { id: 'analytics', label: 'Trends & Reports', icon: BarChart3 },
   { id: 'workspace', label: 'Sync & Workspace', icon: Cloud },
-  { id: 'coach', label: 'AI Coach', icon: MessageSquare },
 ];
 
 export default function App() {
@@ -150,8 +109,6 @@ export default function App() {
   const [chapters, setChapters] = useState<MathChapter[]>(initialState.chapters);
   const [logs, setLogs] = useState<StudyLog[]>(initialState.logs);
   const [dailyRecords, setDailyRecords] = useState<DailyProgressRecord[]>(initialState.dailyRecords);
-  const [messages, setMessages] = useState<TutorMessage[]>(initialState.messages);
-  const [localSession, setLocalSession] = useState<LocalAccountSession | null>(() => loadInitialSession());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -196,25 +153,12 @@ export default function App() {
   // Persist local state
   useEffect(() => {
     try {
-      const payload: LocalState = { profile, chapters, logs, dailyRecords, messages };
+      const payload: LocalState = { profile, chapters, logs, dailyRecords };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [profile, chapters, logs, dailyRecords, messages]);
-
-  // Persist local session state
-  useEffect(() => {
-    try {
-      if (localSession) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(localSession));
-      } else {
-        localStorage.removeItem(SESSION_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [localSession]);
+  }, [profile, chapters, logs, dailyRecords]);
 
   // Boot Firestore connection test and Auth listener
   useEffect(() => {
@@ -223,11 +167,6 @@ export default function App() {
       (signedInUser, token) => {
         setUser(signedInUser);
         setAccessToken(token ?? getWorkspaceAccessToken());
-        setLocalSession((prev) => ({
-          mode: 'google',
-          studentName: signedInUser.displayName || signedInUser.email || prev?.studentName || 'Muhammad Shayan Nawab',
-          signedInAt: prev?.signedInAt ?? new Date().toISOString(),
-        }));
       },
       () => {
         setUser(null);
@@ -353,7 +292,6 @@ export default function App() {
     setChapters([]);
     setLogs([]);
     setDailyRecords([]);
-    setMessages([]);
     setProfile(resetProfile);
     setClearAllConfirmOpen(false);
     if (user) {
@@ -510,11 +448,6 @@ export default function App() {
       const res = await signInWithGoogleWorkspace();
       setUser(res.user);
       setAccessToken(res.accessToken);
-      setLocalSession({
-        mode: 'google',
-        studentName: res.user.displayName || res.user.email || 'Muhammad Shayan Nawab',
-        signedInAt: new Date().toISOString(),
-      });
     } catch (err) {
       setSyncNotice(err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.');
     } finally {
@@ -522,71 +455,17 @@ export default function App() {
     }
   };
 
-  const handleLocalSignIn = (input: {
-    studentName: string;
-    courseTitle?: string;
-    dailyExerciseGoal?: number;
-  }) => {
-    setLocalSession({
-      mode: 'local',
-      studentName: input.studentName,
-      signedInAt: new Date().toISOString(),
-    });
-    if (input.courseTitle || input.dailyExerciseGoal) {
-      setProfile((prev) => ({
-        ...prev,
-        courseTitle: input.courseTitle ?? prev.courseTitle,
-        dailyExerciseGoal: input.dailyExerciseGoal ?? prev.dailyExerciseGoal,
-      }));
-    }
-    setSyncNotice(null);
-  };
-
   const handleSignOut = async () => {
-    if (user) {
-      await signOutUser();
-    }
+    await signOutUser();
     setUser(null);
     setAccessToken(null);
-    setLocalSession(null);
-    setMobileMenuOpen(false);
   };
-
-  const handleAppendMessages = useCallback(
-    (newMsgs: TutorMessage[]) => {
-      setMessages((prev) => [...prev, ...newMsgs]);
-      if (user) {
-        for (const m of newMsgs) {
-          void saveTutorMessageToCloud(user.uid, m).catch(() => {});
-        }
-      }
-    },
-    [user],
-  );
 
   const activeNavTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Overview';
   const topChapters = useMemo(
     () => [...chapters].sort((a, b) => a.order - b.order).slice(0, 5),
     [chapters],
   );
-
-  if (!user && !localSession) {
-    return (
-      <AuthView
-        profile={profile}
-        dailyQuote={activeQuote}
-        isLoggingIn={isLoggingIn}
-        authNotice={syncNotice}
-        onDismissNotice={() => setSyncNotice(null)}
-        onToggleTheme={handleToggleTheme}
-        onGoogleLogin={handleGoogleLogin}
-        onLocalSignIn={handleLocalSignIn}
-      />
-    );
-  }
-
-  const displayAccountName =
-    user?.displayName || user?.email || localSession?.studentName || 'Muhammad Shayan Nawab';
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-100">
@@ -622,7 +501,7 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200/80 dark:border-slate-800/80 space-y-3.5">
+        <div className="p-4 border-t border-slate-200/80 dark:border-slate-800/80">
           <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
             <div className="flex items-center justify-between">
               <span>Syllabus Done</span>
@@ -636,26 +515,6 @@ export default function App() {
                 style={{ width: `${Math.min(100, metrics.syllabusPct)}%` }}
               />
             </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                {displayAccountName}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {user ? 'Cloud Sync Active' : 'Local Storage · Streak ' + streakSummary.currentStreakDays + 'd'}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              aria-label="Sign out"
-              title="Sign out to login screen"
-              className="pro-btn p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </aside>
@@ -685,7 +544,7 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1">
+            <nav className="p-3 space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -709,25 +568,6 @@ export default function App() {
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {displayAccountName}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {user ? 'Cloud Sync Active' : `Streak ${streakSummary.currentStreakDays}d`}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                aria-label="Sign out"
-                className="pro-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                Sign out
-              </button>
-            </div>
           </aside>
         </div>
       )}
@@ -1157,17 +997,6 @@ export default function App() {
               metrics={metrics}
             />
           )}
-
-          {activeTab === 'coach' && (
-            <AiCoachView
-              messages={messages}
-              onAppendMessages={handleAppendMessages}
-              onClearMessages={() => setMessages([])}
-              profile={profile}
-              chapters={chapters}
-              metrics={metrics}
-            />
-          )}
           </div>
         </main>
       </div>
@@ -1205,7 +1034,7 @@ export default function App() {
       <CourseSettingsModal
         open={courseSettingsOpen}
         profile={profile}
-        hasData={chapters.length > 0 || logs.length > 0}
+        hasData={chapters.length > 0 || logs.length > 0 || dailyRecords.length > 0}
         onSave={handleSaveCourseSettings}
         onRequestClearAll={() => setClearAllConfirmOpen(true)}
         onClose={() => setCourseSettingsOpen(false)}
@@ -1214,7 +1043,7 @@ export default function App() {
       <ConfirmDialog
         open={clearAllConfirmOpen}
         title="Clear all chapters and study logs?"
-        description="This will remove all chapters, exercise counts, study logs, and AI coach messages so you can start completely fresh."
+        description="This will remove all chapters, exercise counts, study logs, and daily progress records so you can start completely fresh."
         confirmLabel="Clear All Data"
         tone="danger"
         onConfirm={handleClearAllData}

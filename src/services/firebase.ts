@@ -29,7 +29,6 @@ import type {
   DailyProgressRecord,
   MathChapter,
   StudyLog,
-  TutorMessage,
 } from '../types/math';
 
 export const WORKSPACE_SCOPES = [
@@ -409,23 +408,6 @@ export async function createStudyLogInCloud(userId: string, log: StudyLog): Prom
       accuracyPct: log.accuracyPct,
       minutesSpent: log.minutesSpent,
       notes: log.notes.slice(0, 500),
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
-  }
-}
-
-export async function saveTutorMessageToCloud(
-  userId: string,
-  msg: TutorMessage,
-): Promise<void> {
-  const path = `users/${userId}/chatThreads/${msg.id}`;
-  try {
-    await setDoc(doc(db, 'users', userId, 'chatThreads', msg.id), {
-      userId,
-      role: msg.role,
-      content: msg.content.slice(0, 8000),
       createdAt: serverTimestamp(),
     });
   } catch (err) {

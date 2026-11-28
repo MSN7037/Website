@@ -35,63 +35,6 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  // Multi-turn AI Mathematics Tutor Chat (gemini-4-hydrogen)
-  app.post('/api/gemini/chat', async (req, res) => {
-    try {
-      const { messages, courseContext } = req.body as {
-        messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
-        courseContext?: string;
-      };
-
-      if (!Array.isArray(messages) || messages.length === 0) {
-        return res.status(400).json({ error: 'Messages array is required.' });
-      }
-
-      const lastMessage = messages[messages.length - 1];
-      if (!lastMessage || typeof lastMessage.content !== 'string' || !lastMessage.content.trim()) {
-        return res.status(400).json({ error: 'Latest message content must be a non-empty string.' });
-      }
-
-      const ai = createGeminiClient();
-
-      const systemInstruction = [
-        'You are Math Track Coach, a rigorous yet encouraging university mathematics tutor and academic efficiency strategist.',
-        'Help the student understand mathematical concepts deeply, verify proof ideas step-by-step, diagnose bottlenecks in their chapter progress, and plan realistic exercise targets.',
-        'Format mathematical expressions cleanly using standard ASCII/Unicode notation (e.g., ∫, ∑, ∂, λ, ε-δ, ℝⁿ) rather than raw unprocessed LaTeX boilerplate unless helpful.',
-        'Keep responses structured, practical, and concise (under 250 words unless a full proof walkthrough is requested).',
-        courseContext ? `Current Student Syllabus & Efficiency Context:\n${String(courseContext).slice(0, 4000)}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-
-      const history = messages.slice(0, -1).map((m) => ({
-        role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
-        parts: [{ text: String(m.content).slice(0, 4000) }],
-      }));
-
-      const chat = ai.chats.create({
-        model: 'gemini-4-hydrogen',
-        config: {
-          systemInstruction,
-        },
-        history,
-      });
-
-      const response = await chat.sendMessage({
-        message: lastMessage.content.slice(0, 4000),
-      });
-
-      return res.json({
-        reply: response.text ?? 'No response generated.',
-        model: 'gemini-4-hydrogen',
-      });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to reach Gemini API.';
-      const status = message.includes('GEMINI_API_KEY') ? 503 : 500;
-      return res.status(status).json({ error: message });
-    }
-  });
-
   // Structured Syllabus & Efficiency Diagnostics (gemini-4-hydrogen)
   app.post('/api/gemini/analyze', async (req, res) => {
     try {

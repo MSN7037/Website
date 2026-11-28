@@ -69,19 +69,6 @@ export interface StreakSummary {
   last14Days: StreakDayCell[];
 }
 
-export interface LocalAccountSession {
-  mode: 'local' | 'google';
-  studentName: string;
-  signedInAt: string;
-}
-
-export interface TutorMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: string;
-}
-
 export interface TrendPoint {
   date: string;
   label: string;
@@ -123,4 +110,4 @@ export interface DailyQuote {
   context: string;
 }
 
-export type ActiveTab = 'overview' | 'syllabus' | 'analytics' | 'workspace' | 'coach';
+export type ActiveTab = 'overview' | 'syllabus' | 'analytics' | 'workspace';
