@@ -1,9 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
-  GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -31,30 +29,11 @@ import type {
   StudyLog,
 } from '../types/math';
 
-export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/tasks',
-  'https://www.googleapis.com/auth/calendar.events',
-  'https://www.googleapis.com/auth/documents',
-  'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/forms.body',
-  'https://www.googleapis.com/auth/forms.responses.readonly',
-  'https://www.googleapis.com/auth/drive.file',
-] as const;
-
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
 const configuredDbId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
 export const db = configuredDbId ? getFirestore(app, configuredDbId) : getFirestore(app);
-
-const provider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  provider.addScope(scope);
-}
-
-// Strict in-memory token cache (never persisted to localStorage or sessionStorage)
-let cachedAccessToken: string | null = null;
-let isSigningIn = false;
 
 export enum OperationType {
   CREATE = 'create',
@@ -123,40 +102,19 @@ export async function testFirestoreConnection(): Promise<{ online: boolean; note
 }
 
 export function initFirebaseAuth(
-  onSignedIn: (user: User, accessToken: string | null) => void,
+  onSignedIn: (user: User) => void,
   onSignedOut: () => void,
 ): Unsubscribe {
   return onAuthStateChanged(auth, (user) => {
     if (user) {
-      onSignedIn(user, cachedAccessToken);
-    } else if (!isSigningIn) {
-      cachedAccessToken = null;
+      onSignedIn(user);
+    } else {
       onSignedOut();
     }
   });
 }
 
-export async function signInWithGoogleWorkspace(): Promise<{
-  user: User;
-  accessToken: string | null;
-}> {
-  isSigningIn = true;
-  try {
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    cachedAccessToken = credential?.accessToken ?? null;
-    return { user: result.user, accessToken: cachedAccessToken };
-  } finally {
-    isSigningIn = false;
-  }
-}
-
-export function getWorkspaceAccessToken(): string | null {
-  return cachedAccessToken;
-}
-
 export async function signOutUser(): Promise<void> {
-  cachedAccessToken = null;
   await signOut(auth);
 }
 

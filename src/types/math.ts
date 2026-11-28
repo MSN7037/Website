@@ -69,6 +69,20 @@ export interface StreakSummary {
   last14Days: StreakDayCell[];
 }
 
+export type FlashcardStatus = 'learning' | 'memorized';
+
+export interface FormulaFlashcard {
+  id: string;
+  title: string;
+  formula: string;
+  topic: string;
+  notes: string;
+  status: FlashcardStatus;
+  reviewCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TrendPoint {
   date: string;
   label: string;
@@ -110,4 +124,4 @@ export interface DailyQuote {
   context: string;
 }
 
-export type ActiveTab = 'overview' | 'syllabus' | 'analytics' | 'workspace';
+export type ActiveTab = 'overview' | 'syllabus' | 'analytics' | 'flashcards';

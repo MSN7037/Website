@@ -10,6 +10,7 @@ import {
   getDailyMathQuote,
   validateChapterDraft,
   validateDailyProgressDraft,
+  validateFlashcardDraft,
   validateStudyLogDraft,
 } from './mathMetrics';
 import type { CourseProfile, DailyProgressRecord, MathChapter, StudyLog } from '../types/math';
@@ -295,6 +296,34 @@ test('validateDailyProgressDraft enforces bounds and requires activity', () => {
       minutesSpent: 35,
       focusTopic: 'Linear Algebra',
       reflection: 'Solved matrix rank problems',
+    }),
+    null,
+  );
+});
+
+test('validateFlashcardDraft requires non-empty front prompt and back formula', () => {
+  assert.ok(
+    validateFlashcardDraft({
+      title: '   ',
+      formula: 'a + b = c',
+      topic: '',
+      notes: '',
+    }),
+  );
+  assert.ok(
+    validateFlashcardDraft({
+      title: 'Formula title',
+      formula: '   ',
+      topic: '',
+      notes: '',
+    }),
+  );
+  assert.equal(
+    validateFlashcardDraft({
+      title: 'User prompt',
+      formula: 'x = y',
+      topic: 'Topic',
+      notes: 'Note',
     }),
     null,
   );

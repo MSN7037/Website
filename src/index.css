@@ -117,6 +117,31 @@
   animation: proModalDialog 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Interactive 3D flashcard flip (compositor-only transform) */
+.flashcard-scene {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-face-back {
+  transform: rotateY(180deg);
+}
+
 /* Official Sign in with Google Material Button Styles */
 .gsi-material-button {
   -moz-user-select: none;

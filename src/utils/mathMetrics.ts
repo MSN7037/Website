@@ -607,6 +607,35 @@ export function validateDailyProgressDraft(input: DailyProgressValidationInput):
   return null;
 }
 
+export interface FlashcardValidationInput {
+  title: string;
+  formula: string;
+  topic: string;
+  notes: string;
+}
+
+export function validateFlashcardDraft(input: FlashcardValidationInput): string | null {
+  if (!input.title.trim()) {
+    return 'Enter a prompt or formula name for the front of the card.';
+  }
+  if (input.title.trim().length > 140) {
+    return 'Prompt or formula name cannot exceed 140 characters.';
+  }
+  if (!input.formula.trim()) {
+    return 'Enter the formula or answer for the back of the card.';
+  }
+  if (input.formula.trim().length > 1000) {
+    return 'Formula text cannot exceed 1,000 characters.';
+  }
+  if (input.topic.trim().length > 80) {
+    return 'Topic cannot exceed 80 characters.';
+  }
+  if (input.notes.trim().length > 400) {
+    return 'Notes cannot exceed 400 characters.';
+  }
+  return null;
+}
+
 export function escapeCsvCell(value: string | number | null | undefined): string {
   const str = value === null || value === undefined ? '' : String(value);
   if (/[",\r\n]/.test(str)) {

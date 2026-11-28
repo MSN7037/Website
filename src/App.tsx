@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { User } from 'firebase/auth';
 import {
   BarChart3,
   BookOpen,
-  Cloud,
   Download,
+  Layers,
   LayoutDashboard,
   Menu,
   Minus,
@@ -21,6 +20,8 @@ import type {
   CourseProfile,
   DailyProgressRecord,
   DailyQuote,
+  FlashcardStatus,
+  FormulaFlashcard,
   MathChapter,
   StudyLog,
 } from './types/math';
@@ -35,27 +36,13 @@ import {
 } from './utils/mathMetrics';
 import { createInitialStudyLogs, DEFAULT_PROFILE, INITIAL_CHAPTERS } from './utils/seedData';
 import { exportProgressPdf } from './utils/pdfExport';
-import {
-  createStudyLogInCloud,
-  deleteChapterFromCloud,
-  deleteDailyProgressFromCloud,
-  getWorkspaceAccessToken,
-  initFirebaseAuth,
-  saveDailyProgressToCloud,
-  saveProfileToCloud,
-  signInWithGoogleWorkspace,
-  signOutUser,
-  subscribeToUserData,
-  testFirestoreConnection,
-  upsertChapterToCloud,
-} from './services/firebase';
 import { QuoteBanner } from './components/QuoteBanner';
 import { EfficiencyBar } from './components/EfficiencyBar';
 import { DailyStreakCard } from './components/DailyStreakCard';
 import { TrendCharts } from './components/TrendCharts';
 import { SyllabusView } from './components/SyllabusView';
 import { AnalyticsView } from './components/AnalyticsView';
-import { WorkspacePanel } from './components/WorkspacePanel';
+import { FlashcardsView } from './components/FlashcardsView';
 import { ChapterModal } from './components/ChapterModal';
 import { StudyLogModal } from './components/StudyLogModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -69,6 +56,7 @@ interface LocalState {
   chapters: MathChapter[];
   logs: StudyLog[];
   dailyRecords: DailyProgressRecord[];
+  flashcards: FormulaFlashcard[];
 }
 
 function loadInitialLocalState(): LocalState {
@@ -82,6 +70,7 @@ function loadInitialLocalState(): LocalState {
           chapters: parsed.chapters,
           logs: parsed.logs,
           dailyRecords: Array.isArray(parsed.dailyRecords) ? parsed.dailyRecords : [],
+          flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : [],
         };
       }
     }
@@ -93,6 +82,7 @@ function loadInitialLocalState(): LocalState {
     chapters: INITIAL_CHAPTERS,
     logs: createInitialStudyLogs(),
     dailyRecords: [],
+    flashcards: [],
   };
 }
 
@@ -100,7 +90,7 @@ const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: React.ComponentType
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'syllabus', label: 'Chapters', icon: BookOpen },
   { id: 'analytics', label: 'Trends & Reports', icon: BarChart3 },
-  { id: 'workspace', label: 'Sync & Workspace', icon: Cloud },
+  { id: 'flashcards', label: 'Flashcards', icon: Layers },
 ];
 
 export default function App() {
@@ -109,6 +99,7 @@ export default function App() {
   const [chapters, setChapters] = useState<MathChapter[]>(initialState.chapters);
   const [logs, setLogs] = useState<StudyLog[]>(initialState.logs);
   const [dailyRecords, setDailyRecords] = useState<DailyProgressRecord[]>(initialState.dailyRecords);
+  const [flashcards, setFlashcards] = useState<FormulaFlashcard[]>(initialState.flashcards);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -132,14 +123,6 @@ export default function App() {
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false);
   const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
 
-  // Firebase & Workspace Auth state
-  const [user, setUser] = useState<User | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [cloudOnline, setCloudOnline] = useState(false);
-  const [cloudHasProfile, setCloudHasProfile] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
-
   // Sync dark mode class on <html>
   useEffect(() => {
     const root = document.documentElement;
@@ -153,78 +136,12 @@ export default function App() {
   // Persist local state
   useEffect(() => {
     try {
-      const payload: LocalState = { profile, chapters, logs, dailyRecords };
+      const payload: LocalState = { profile, chapters, logs, dailyRecords, flashcards };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [profile, chapters, logs, dailyRecords]);
-
-  // Boot Firestore connection test and Auth listener
-  useEffect(() => {
-    void testFirestoreConnection().then((res) => setCloudOnline(res.online));
-    const unsubAuth = initFirebaseAuth(
-      (signedInUser, token) => {
-        setUser(signedInUser);
-        setAccessToken(token ?? getWorkspaceAccessToken());
-      },
-      () => {
-        setUser(null);
-        setAccessToken(null);
-        setCloudHasProfile(false);
-      },
-    );
-    return () => unsubAuth();
-  }, []);
-
-  // Subscribe to Firestore when authenticated
-  useEffect(() => {
-    if (!user) return;
-    const unsubData = subscribeToUserData(user.uid, {
-      onProfile: (cloudProfile) => {
-        if (cloudProfile) {
-          setCloudHasProfile(true);
-          setProfile(cloudProfile);
-        } else {
-          setCloudHasProfile(false);
-          // Bootstrap initial cloud state from current local state
-          void saveProfileToCloud(user.uid, profile, true).catch(() => {});
-        }
-      },
-      onChapters: (cloudChapters) => {
-        if (cloudChapters.length > 0) {
-          setChapters(cloudChapters);
-        } else if (chapters.length > 0 && !cloudHasProfile) {
-          for (const ch of chapters) {
-            void upsertChapterToCloud(user.uid, ch, true).catch(() => {});
-          }
-        }
-      },
-      onLogs: (cloudLogs) => {
-        if (cloudLogs.length > 0) {
-          setLogs(cloudLogs);
-        } else if (logs.length > 0 && !cloudHasProfile) {
-          for (const l of logs) {
-            void createStudyLogInCloud(user.uid, l).catch(() => {});
-          }
-        }
-      },
-      onDailyProgress: (cloudRecords) => {
-        if (cloudRecords.length > 0) {
-          setDailyRecords(cloudRecords);
-        } else if (dailyRecords.length > 0 && !cloudHasProfile) {
-          for (const rec of dailyRecords) {
-            void saveDailyProgressToCloud(user.uid, rec).catch(() => {});
-          }
-        }
-      },
-      onError: (msg) => {
-        setSyncNotice(`Cloud sync notice: ${msg.slice(0, 140)}`);
-      },
-    });
-    return () => unsubData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
+  }, [profile, chapters, logs, dailyRecords, flashcards]);
 
   const metrics = useMemo(
     () => calculateCourseMetrics(chapters, logs, profile.dailyExerciseGoal, todayIso, dailyRecords),
@@ -247,44 +164,21 @@ export default function App() {
   }, [chapters]);
 
   const handleToggleTheme = useCallback(() => {
-    setProfile((prev) => {
-      const next: CourseProfile = {
-        ...prev,
-        theme: prev.theme === 'dark' ? 'light' : 'dark',
-      };
-      if (user) {
-        void saveProfileToCloud(user.uid, next, !cloudHasProfile).catch(() => {});
-      }
-      return next;
-    });
-  }, [user, cloudHasProfile]);
+    setProfile((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
+  }, []);
 
-  const handleUpdateDailyGoal = useCallback(
-    (nextGoal: number) => {
-      setProfile((prev) => {
-        const next = { ...prev, dailyExerciseGoal: nextGoal };
-        if (user) {
-          void saveProfileToCloud(user.uid, next, !cloudHasProfile).catch(() => {});
-        }
-        return next;
-      });
-    },
-    [user, cloudHasProfile],
-  );
+  const handleUpdateDailyGoal = useCallback((nextGoal: number) => {
+    setProfile((prev) => ({ ...prev, dailyExerciseGoal: nextGoal }));
+  }, []);
 
-  const handleSaveCourseSettings = useCallback(
-    (updated: CourseProfile) => {
-      setProfile(updated);
-      if (user) {
-        void saveProfileToCloud(user.uid, updated, !cloudHasProfile).catch(() => {});
-      }
-    },
-    [user, cloudHasProfile],
-  );
+  const handleSaveCourseSettings = useCallback((updated: CourseProfile) => {
+    setProfile(updated);
+  }, []);
 
   const handleClearAllData = useCallback(() => {
-    const existingChapters = chapters;
-    const existingDaily = dailyRecords;
     const resetProfile: CourseProfile = {
       ...DEFAULT_PROFILE,
       theme: profile.theme,
@@ -292,46 +186,26 @@ export default function App() {
     setChapters([]);
     setLogs([]);
     setDailyRecords([]);
+    setFlashcards([]);
     setProfile(resetProfile);
     setClearAllConfirmOpen(false);
-    if (user) {
-      for (const ch of existingChapters) {
-        void deleteChapterFromCloud(user.uid, ch.id).catch(() => {});
-      }
-      for (const rec of existingDaily) {
-        void deleteDailyProgressFromCloud(user.uid, rec.date).catch(() => {});
-      }
-      void saveProfileToCloud(user.uid, resetProfile, !cloudHasProfile).catch(() => {});
-    }
-  }, [chapters, dailyRecords, profile.theme, user, cloudHasProfile]);
+  }, [profile.theme]);
 
-  const handleSaveDailyProgress = useCallback(
-    (record: DailyProgressRecord) => {
-      setDailyRecords((prev) => {
-        const filtered = prev.filter((r) => r.date !== record.date);
-        return [record, ...filtered].sort((a, b) => b.date.localeCompare(a.date));
-      });
-      if (user) {
-        void saveDailyProgressToCloud(user.uid, record).catch(() => {});
-      }
-    },
-    [user],
-  );
+  const handleSaveDailyProgress = useCallback((record: DailyProgressRecord) => {
+    setDailyRecords((prev) => {
+      const filtered = prev.filter((r) => r.date !== record.date);
+      return [record, ...filtered].sort((a, b) => b.date.localeCompare(a.date));
+    });
+  }, []);
 
-  const handleSaveChapter = useCallback(
-    (chapter: MathChapter, isNew: boolean) => {
-      setChapters((prev) => {
-        if (isNew) {
-          return [...prev, chapter];
-        }
-        return prev.map((c) => (c.id === chapter.id ? chapter : c));
-      });
-      if (user) {
-        void upsertChapterToCloud(user.uid, chapter, isNew).catch(() => {});
+  const handleSaveChapter = useCallback((chapter: MathChapter, isNew: boolean) => {
+    setChapters((prev) => {
+      if (isNew) {
+        return [...prev, chapter];
       }
-    },
-    [user],
-  );
+      return prev.map((c) => (c.id === chapter.id ? chapter : c));
+    });
+  }, []);
 
   const handleStepExercises = useCallback(
     (chapterId: string, delta: number) => {
@@ -349,10 +223,6 @@ export default function App() {
         }),
       );
 
-      if (updatedChapter && user) {
-        void upsertChapterToCloud(user.uid, updatedChapter, false).catch(() => {});
-      }
-
       // When incrementing positively, also update today's trend point smoothly
       if (delta > 0 && updatedChapter) {
         const ch = updatedChapter as MathChapter;
@@ -367,61 +237,76 @@ export default function App() {
           notes: 'Quick exercise check-off',
         };
         setLogs((prev) => [quickLog, ...prev]);
-        if (user) {
-          void createStudyLogInCloud(user.uid, quickLog).catch(() => {});
-        }
       }
     },
-    [user, todayIso],
+    [todayIso],
   );
 
   const handleConfirmDeleteChapter = useCallback(() => {
     if (!chapterToDelete) return;
     const idToDelete = chapterToDelete.id;
     setChapters((prev) => prev.filter((c) => c.id !== idToDelete));
-    if (user) {
-      void deleteChapterFromCloud(user.uid, idToDelete).catch(() => {});
-    }
     setChapterToDelete(null);
-  }, [chapterToDelete, user]);
+  }, [chapterToDelete]);
 
-  const handleSaveStudyLog = useCallback(
-    (log: StudyLog) => {
-      setLogs((prev) => [log, ...prev]);
-      if (user) {
-        void createStudyLogInCloud(user.uid, log).catch(() => {});
-      }
+  const handleSaveStudyLog = useCallback((log: StudyLog) => {
+    setLogs((prev) => [log, ...prev]);
 
-      if (log.exercisesCompleted > 0) {
-        let updated: MathChapter | null = null;
-        setChapters((prev) =>
-          prev.map((ch) => {
-            if (ch.id !== log.chapterId) return ch;
-            const nextCompleted = Math.min(ch.totalExercises, ch.completedExercises + log.exercisesCompleted);
-            const nextMastery =
-              ch.masteryRating > 0
-                ? Math.round(ch.masteryRating * 0.65 + log.accuracyPct * 0.35)
-                : log.accuracyPct;
-            updated = {
-              ...ch,
-              completedExercises: nextCompleted,
-              masteryRating: nextMastery,
-              status: deriveChapterStatus(nextCompleted, ch.totalExercises),
-            };
-            return updated;
-          }),
-        );
-        if (updated && user) {
-          void upsertChapterToCloud(user.uid, updated, false).catch(() => {});
-        }
-      }
-    },
-    [user],
-  );
+    if (log.exercisesCompleted > 0) {
+      setChapters((prev) =>
+        prev.map((ch) => {
+          if (ch.id !== log.chapterId) return ch;
+          const nextCompleted = Math.min(ch.totalExercises, ch.completedExercises + log.exercisesCompleted);
+          const nextMastery =
+            ch.masteryRating > 0
+              ? Math.round(ch.masteryRating * 0.65 + log.accuracyPct * 0.35)
+              : log.accuracyPct;
+          return {
+            ...ch,
+            completedExercises: nextCompleted,
+            masteryRating: nextMastery,
+            status: deriveChapterStatus(nextCompleted, ch.totalExercises),
+          };
+        }),
+      );
+    }
+  }, []);
 
   const handleDeleteLog = useCallback((logId: string) => {
     setLogs((prev) => prev.filter((l) => l.id !== logId));
   }, []);
+
+  const handleSaveFlashcard = useCallback((card: FormulaFlashcard, isNew: boolean) => {
+    setFlashcards((prev) => {
+      if (isNew) {
+        return [card, ...prev];
+      }
+      return prev.map((c) => (c.id === card.id ? card : c));
+    });
+  }, []);
+
+  const handleDeleteFlashcard = useCallback((id: string) => {
+    setFlashcards((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
+  const handleUpdateFlashcardStatus = useCallback(
+    (id: string, status: FlashcardStatus, incrementReview = false) => {
+      const nowIso = new Date().toISOString();
+      setFlashcards((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status,
+                reviewCount: incrementReview ? c.reviewCount + 1 : c.reviewCount,
+                updatedAt: nowIso,
+              }
+            : c,
+        ),
+      );
+    },
+    [],
+  );
 
   const handleExportCsv = useCallback(() => {
     const csv = buildCsvReport(profile, chapters, logs, metrics);
@@ -440,26 +325,6 @@ export default function App() {
   const handleExportPdf = useCallback(() => {
     exportProgressPdf(profile, chapters, logs, metrics);
   }, [profile, chapters, logs, metrics]);
-
-  const handleGoogleLogin = async () => {
-    setIsLoggingIn(true);
-    setSyncNotice(null);
-    try {
-      const res = await signInWithGoogleWorkspace();
-      setUser(res.user);
-      setAccessToken(res.accessToken);
-    } catch (err) {
-      setSyncNotice(err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.');
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOutUser();
-    setUser(null);
-    setAccessToken(null);
-  };
 
   const activeNavTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Overview';
   const topChapters = useMemo(
@@ -630,19 +495,6 @@ export default function App() {
 
         {/* Viewport Body */}
         <main className="flex-1 p-4 sm:p-8 max-w-[1240px] w-full mx-auto space-y-6">
-          {syncNotice && (
-            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3">
-              <span>{syncNotice}</span>
-              <button
-                type="button"
-                onClick={() => setSyncNotice(null)}
-                className="text-xs font-medium underline shrink-0"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
           <div key={activeTab} className="pro-view-enter">
               {activeTab === 'overview' && (
                 <div className="space-y-6">
@@ -658,7 +510,6 @@ export default function App() {
                           {profile.courseTitle} <span aria-hidden="true">·</span>{' '}
                           {metrics.totalChapters} Chapters <span aria-hidden="true">·</span>{' '}
                           Target <span className="font-mono">{profile.targetCompletionDate}</span>
-                          {user ? ` · Synced (${user.email ?? 'Google'})` : ''}
                         </p>
                       </div>
                     </div>
@@ -984,17 +835,13 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'workspace' && (
-            <WorkspacePanel
-              user={user}
-              accessToken={accessToken}
-              cloudOnline={cloudOnline}
-              isLoggingIn={isLoggingIn}
-              onGoogleLogin={handleGoogleLogin}
-              onSignOut={handleSignOut}
-              profile={profile}
+          {activeTab === 'flashcards' && (
+            <FlashcardsView
+              flashcards={flashcards}
               chapters={chapters}
-              metrics={metrics}
+              onSaveFlashcard={handleSaveFlashcard}
+              onDeleteFlashcard={handleDeleteFlashcard}
+              onUpdateFlashcardStatus={handleUpdateFlashcardStatus}
             />
           )}
           </div>
@@ -1034,7 +881,7 @@ export default function App() {
       <CourseSettingsModal
         open={courseSettingsOpen}
         profile={profile}
-        hasData={chapters.length > 0 || logs.length > 0 || dailyRecords.length > 0}
+        hasData={chapters.length > 0 || logs.length > 0 || dailyRecords.length > 0 || flashcards.length > 0}
         onSave={handleSaveCourseSettings}
         onRequestClearAll={() => setClearAllConfirmOpen(true)}
         onClose={() => setCourseSettingsOpen(false)}
@@ -1043,7 +890,7 @@ export default function App() {
       <ConfirmDialog
         open={clearAllConfirmOpen}
         title="Clear all chapters and study logs?"
-        description="This will remove all chapters, exercise counts, study logs, and daily progress records so you can start completely fresh."
+        description="This will remove all chapters, exercise counts, study logs, daily progress records, and flashcards so you can start completely fresh."
         confirmLabel="Clear All Data"
         tone="danger"
         onConfirm={handleClearAllData}
