@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, FileSpreadsheet, Sparkles, Trash2 } from 'lucide-react';
 import type { CourseMetrics, CourseProfile, MathChapter, StudyLog, TrendPoint } from '../types/math';
 import { TrendCharts } from './TrendCharts';
+import { ScrollReveal } from './ScrollReveal';
 
 interface AnalyticsViewProps {
   profile: CourseProfile;
@@ -72,6 +73,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Export & Diagnostics Action Bar */}
+      <ScrollReveal variant="up">
       <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -110,9 +112,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </button>
         </div>
       </div>
+      </ScrollReveal>
 
       {/* Gemini Analysis Result */}
       {(analysis || analysisError) && (
+        <ScrollReveal variant="scale">
         <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-3">
           {analysisError ? (
             <p className="text-sm text-rose-600 dark:text-rose-400">{analysisError}</p>
@@ -141,17 +145,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </>
           ) : null}
         </div>
+        </ScrollReveal>
       )}
 
       {/* Graphical Trend Charts */}
-      <TrendCharts
-        points={trendPoints}
-        chapters={chapters}
-        timeframe={timeframe}
-        onTimeframeChange={onTimeframeChange}
-      />
+      <ScrollReveal variant="up" delayMs={60}>
+        <TrendCharts
+          points={trendPoints}
+          chapters={chapters}
+          timeframe={timeframe}
+          onTimeframeChange={onTimeframeChange}
+        />
+      </ScrollReveal>
 
       {/* Tabular Study Log History */}
+      <ScrollReveal variant="up" delayMs={80}>
       <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-4">
           <div>
@@ -227,6 +235,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         )}
       </div>
+      </ScrollReveal>
     </div>
   );
 };

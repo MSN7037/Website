@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { FlashcardStatus, FormulaFlashcard, MathChapter } from '../types/math';
 import { validateFlashcardDraft } from '../utils/mathMetrics';
+import { ScrollReveal } from './ScrollReveal';
 
 interface FlashcardsViewProps {
   flashcards: FormulaFlashcard[];
@@ -238,6 +239,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Deck Summary */}
+      <ScrollReveal variant="up">
       <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -265,13 +267,15 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           </span>
         </div>
       </section>
+      </ScrollReveal>
 
       {/* Main Two-Column Setup: Manual Creation Form + Interactive Study Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Manual Flashcard Creation Panel */}
+        <ScrollReveal variant="left" delayMs={40} className="lg:col-span-5">
         <section
           aria-label="Create Formula Flashcard"
-          className="lg:col-span-5 pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
+          className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -407,11 +411,13 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </button>
           </form>
         </section>
+        </ScrollReveal>
 
         {/* Interactive Flip Study Deck */}
+        <ScrollReveal variant="right" delayMs={80} className="lg:col-span-7">
         <section
           aria-label="Interactive Flashcard Practice"
-          className="lg:col-span-7 pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
+          className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -621,10 +627,12 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </div>
           )}
         </section>
+        </ScrollReveal>
       </div>
 
       {/* Created Flashcards Library Grid */}
       {flashcards.length > 0 && (
+        <ScrollReveal variant="up" delayMs={50}>
         <section
           aria-label="Your Formula Flashcards"
           className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
@@ -661,12 +669,12 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredCards.map((card) => {
+              {filteredCards.map((card, idx) => {
                 const flipped = Boolean(flippedLibraryIds[card.id]);
                 return (
+                  <ScrollReveal key={card.id} variant="up" delayMs={(idx % 3) * 55}>
                   <article
-                    key={card.id}
-                    className={`rounded-xl border transition-colors flex flex-col justify-between ${
+                    className={`h-full rounded-xl border transition-colors flex flex-col justify-between ${
                       flipped
                         ? 'border-indigo-200 dark:border-indigo-900/80 bg-indigo-50/40 dark:bg-indigo-950/25'
                         : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50'
@@ -747,11 +755,13 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                       </div>
                     </div>
                   </article>
+                  </ScrollReveal>
                 );
               })}
             </div>
           )}
         </section>
+        </ScrollReveal>
       )}
     </div>
   );

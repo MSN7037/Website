@@ -63,7 +63,7 @@ export const EfficiencyBar: React.FC<EfficiencyBarProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Composite index combining pace vs. daily goal ({dailyGoal} exercises/day), mastery accuracy, and study consistency
+            Composite index combining pace vs. daily goal ({dailyGoal} question(s)/day), mastery accuracy, and study consistency
           </p>
         </div>
 

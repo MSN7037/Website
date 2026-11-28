@@ -8,6 +8,12 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   body {
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -117,6 +123,43 @@
   animation: proModalDialog 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Scroll-triggered section reveal (compositor-only transform & opacity) */
+.scroll-reveal {
+  opacity: 0;
+  transition:
+    opacity 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal-up {
+  transform: translate3d(0, 20px, 0) scale(0.99);
+}
+
+.scroll-reveal-scale {
+  transform: translate3d(0, 14px, 0) scale(0.975);
+}
+
+.scroll-reveal-left {
+  transform: translate3d(-18px, 8px, 0);
+}
+
+.scroll-reveal-right {
+  transform: translate3d(18px, 8px, 0);
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Sticky header scroll progress bar */
+.scroll-progress-bar {
+  transform-origin: left center;
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
 /* Interactive 3D flashcard flip (compositor-only transform) */
 .flashcard-scene {
   perspective: 1200px;
@@ -216,5 +259,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

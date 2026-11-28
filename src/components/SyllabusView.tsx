@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Edit3, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import type { ChapterStatus, MathChapter } from '../types/math';
 import { roundToOneDecimal } from '../utils/mathMetrics';
+import { ScrollReveal } from './ScrollReveal';
 
 interface SyllabusViewProps {
   chapters: MathChapter[];
@@ -52,6 +53,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Toolbar */}
+      <ScrollReveal variant="up">
       <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
           <div className="relative flex-1 max-w-xs min-w-[200px]">
@@ -141,9 +143,11 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
           </button>
         </div>
       </div>
+      </ScrollReveal>
 
       {/* Empty State */}
       {chapters.length === 0 ? (
+        <ScrollReveal variant="scale" delayMs={60}>
         <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-10 text-center space-y-3">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             No mathematics chapters yet
@@ -159,11 +163,15 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             Add First Chapter
           </button>
         </div>
+        </ScrollReveal>
       ) : filteredChapters.length === 0 ? (
+        <ScrollReveal variant="up" delayMs={50}>
         <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
           No chapters match your current search or filter.
         </div>
+        </ScrollReveal>
       ) : viewMode === 'table' ? (
+        <ScrollReveal variant="up" delayMs={60}>
         <div className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -274,17 +282,18 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             </table>
           </div>
         </div>
+        </ScrollReveal>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredChapters.map((ch) => {
+          {filteredChapters.map((ch, idx) => {
             const pct =
               ch.totalExercises > 0
                 ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100)
                 : 0;
             return (
+              <ScrollReveal key={ch.id} variant="up" delayMs={(idx % 3) * 60}>
               <article
-                key={ch.id}
-                className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-col justify-between gap-4"
+                className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -371,6 +380,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                   </div>
                 </div>
               </article>
+              </ScrollReveal>
             );
           })}
         </div>

@@ -48,6 +48,7 @@ import { StudyLogModal } from './components/StudyLogModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CourseSettingsModal } from './components/CourseSettingsModal';
 import { MathTrackLogo } from './components/MathTrackLogo';
+import { ScrollReveal } from './components/ScrollReveal';
 
 const STORAGE_KEY = 'mathtrack_state_v2';
 
@@ -122,6 +123,8 @@ export default function App() {
   const [chapterToDelete, setChapterToDelete] = useState<MathChapter | null>(null);
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false);
   const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -132,6 +135,33 @@ export default function App() {
       root.classList.remove('dark');
     }
   }, [profile.theme]);
+
+  // Smooth scroll progress & sticky header state
+  useEffect(() => {
+    let rafId = 0;
+    const updateScroll = () => {
+      rafId = 0;
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      setIsScrolled(scrollTop > 8);
+      setScrollProgress(docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0);
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(updateScroll);
+      }
+    };
+
+    updateScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [activeTab, chapters.length, flashcards.length]);
 
   // Persist local state
   useEffect(() => {
@@ -335,7 +365,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#101726]">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#101726]">
         <div className="h-16 px-5 flex items-center gap-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
           <MathTrackLogo size={30} className="shrink-0" />
           <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap">
@@ -440,7 +470,11 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Bar Contract */}
-        <header className="h-16 px-4 sm:px-8 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#101726]/95 backdrop-blur-xs flex items-center justify-between gap-4">
+        <header
+          className={`sticky top-0 z-30 h-16 px-4 sm:px-8 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#101726]/90 backdrop-blur-md flex items-center justify-between gap-4 transition-shadow duration-200 ${
+            isScrolled ? 'shadow-sm dark:shadow-slate-950/60' : ''
+          }`}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -491,6 +525,12 @@ export default function App() {
               </button>
             )}
           </div>
+
+          <div
+            aria-hidden="true"
+            className="scroll-progress-bar absolute left-0 right-0 bottom-0 h-[2px] bg-indigo-600 dark:bg-indigo-400 pointer-events-none"
+            style={{ transform: `scaleX(${scrollProgress})` }}
+          />
         </header>
 
         {/* Viewport Body */}
@@ -560,136 +600,149 @@ export default function App() {
                   </div>
 
               {/* Daily Motivation Quote */}
-              <QuoteBanner
-                quote={activeQuote}
-                currentTopic={currentTopic}
-                syllabusPct={metrics.syllabusPct}
-                onCycleLocalQuote={() => {
-                  setCustomQuote(null);
-                  setQuoteOffset((prev) => prev + 1);
-                }}
-                onApplyCustomQuote={(q) => setCustomQuote(q)}
-              />
+              <ScrollReveal variant="up" delayMs={30}>
+                <QuoteBanner
+                  quote={activeQuote}
+                  currentTopic={currentTopic}
+                  syllabusPct={metrics.syllabusPct}
+                  onCycleLocalQuote={() => {
+                    setCustomQuote(null);
+                    setQuoteOffset((prev) => prev + 1);
+                  }}
+                  onApplyCustomQuote={(q) => setCustomQuote(q)}
+                />
+              </ScrollReveal>
 
               {/* Total Academic Efficiency Progress Bar */}
-              <EfficiencyBar
-                metrics={metrics}
-                dailyGoal={profile.dailyExerciseGoal}
-                onUpdateGoal={handleUpdateDailyGoal}
-              />
+              <ScrollReveal variant="scale" delayMs={60}>
+                <EfficiencyBar
+                  metrics={metrics}
+                  dailyGoal={profile.dailyExerciseGoal}
+                  onUpdateGoal={handleUpdateDailyGoal}
+                />
+              </ScrollReveal>
 
               {/* Daily Streak System & Store Daily Progress */}
-              <DailyStreakCard
-                streak={streakSummary}
-                dailyGoal={profile.dailyExerciseGoal}
-                todayIso={todayIso}
-                dailyRecords={dailyRecords}
-                onSaveDailyProgress={handleSaveDailyProgress}
-              />
+              <ScrollReveal variant="up" delayMs={40}>
+                <DailyStreakCard
+                  streak={streakSummary}
+                  dailyGoal={profile.dailyExerciseGoal}
+                  todayIso={todayIso}
+                  dailyRecords={dailyRecords}
+                  onSaveDailyProgress={handleSaveDailyProgress}
+                />
+              </ScrollReveal>
 
               {/* 4-Column KPI Summary Strip */}
-              <section
-                aria-label="Course Key Metrics"
-                className="pro-card grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden"
-              >
-                <div className="p-5 border-b border-r lg:border-b-0 border-slate-200/80 dark:border-slate-800/80">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Syllabus Done</div>
-                  <div
-                    data-testid="syllabus-pct"
-                    className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                  >
-                    {metrics.syllabusPct.toFixed(1)}%
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {metrics.completedChapters} of {metrics.totalChapters} chapters complete
-                  </div>
-                </div>
-
-                <div className="p-5 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Exercises Completed</div>
-                  <div
-                    data-testid="exercises-ratio"
-                    className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                  >
-                    {metrics.completedExercises} / {metrics.totalExercises}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {metrics.remainingExercises} exercises remaining
-                  </div>
-                </div>
-
-                <div className="p-5 border-r border-slate-200/80 dark:border-slate-800/80">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Weighted Mastery</div>
-                  <div
-                    data-testid="weighted-mastery"
-                    className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                  >
-                    {metrics.weightedMasteryPct.toFixed(1)}%
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Session accuracy avg {metrics.avgAccuracyPct.toFixed(1)}%
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Study Streak &amp; Time</div>
-                  <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1">
-                    {metrics.currentStreakDays}d · {roundToOneDecimal(metrics.totalStudyMinutes / 60)}h
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {metrics.avgExercisesPerActiveDay} exercises / active day
-                  </div>
-                </div>
-              </section>
-
-              {/* Adaptive Body: Clean Onboarding Empty State vs Full Analytics & Table */}
-              {chapters.length === 0 ? (
-                <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-8 sm:p-10 text-center">
-                  <div className="max-w-md mx-auto space-y-4">
-                    <div className="flex justify-center">
-                      <MathTrackLogo size={44} />
+              <ScrollReveal variant="scale" delayMs={50}>
+                <section
+                  aria-label="Course Key Metrics"
+                  className="pro-card grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden"
+                >
+                  <div className="p-5 border-b border-r lg:border-b-0 border-slate-200/80 dark:border-slate-800/80">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Syllabus Done</div>
+                    <div
+                      data-testid="syllabus-pct"
+                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
+                    >
+                      {metrics.syllabusPct.toFixed(1)}%
                     </div>
-                    <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                      Start tracking your mathematics progress
-                    </h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      Your syllabus is currently empty. Add your chapters and exercise counts to calculate completion percentages, academic efficiency, and study trends.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingChapter(null);
-                          setChapterModalOpen(true);
-                        }}
-                        className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs whitespace-nowrap"
-                      >
-                        <Plus className="w-4 h-4" aria-hidden="true" />
-                        Add First Chapter
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCourseSettingsOpen(true)}
-                        className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
-                      >
-                        <Settings className="w-4 h-4" aria-hidden="true" />
-                        Course Settings
-                      </button>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {metrics.completedChapters} of {metrics.totalChapters} chapters complete
+                    </div>
+                  </div>
+
+                  <div className="p-5 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Exercises Completed</div>
+                    <div
+                      data-testid="exercises-ratio"
+                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
+                    >
+                      {metrics.completedExercises} / {metrics.totalExercises}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {metrics.remainingExercises} exercises remaining
+                    </div>
+                  </div>
+
+                  <div className="p-5 border-r border-slate-200/80 dark:border-slate-800/80">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Weighted Mastery</div>
+                    <div
+                      data-testid="weighted-mastery"
+                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
+                    >
+                      {metrics.weightedMasteryPct.toFixed(1)}%
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Session accuracy avg {metrics.avgAccuracyPct.toFixed(1)}%
+                    </div>
+                  </div>
+
+                  <div className="p-5">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Study Streak &amp; Time</div>
+                    <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1">
+                      {metrics.currentStreakDays}d · {roundToOneDecimal(metrics.totalStudyMinutes / 60)}h
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {metrics.avgExercisesPerActiveDay} exercises / active day
                     </div>
                   </div>
                 </section>
+              </ScrollReveal>
+
+              {/* Adaptive Body: Clean Onboarding Empty State vs Full Analytics & Table */}
+              {chapters.length === 0 ? (
+                <ScrollReveal variant="up" delayMs={60}>
+                  <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-8 sm:p-10 text-center">
+                    <div className="max-w-md mx-auto space-y-4">
+                      <div className="flex justify-center">
+                        <MathTrackLogo size={44} />
+                      </div>
+                      <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                        Start tracking your mathematics progress
+                      </h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        Your syllabus is currently empty. Add your chapters and exercise counts to calculate completion percentages, academic efficiency, and study trends.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingChapter(null);
+                            setChapterModalOpen(true);
+                          }}
+                          className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs whitespace-nowrap"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          Add First Chapter
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCourseSettingsOpen(true)}
+                          className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                        >
+                          <Settings className="w-4 h-4" aria-hidden="true" />
+                          Course Settings
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </ScrollReveal>
               ) : (
                 <>
                   {/* Graphical Progress & Trend Charts */}
-                  <TrendCharts
-                    points={trendPoints}
-                    chapters={chapters}
-                    timeframe={timeframe}
-                    onTimeframeChange={setTimeframe}
-                  />
+                  <ScrollReveal variant="up" delayMs={50}>
+                    <TrendCharts
+                      points={trendPoints}
+                      chapters={chapters}
+                      timeframe={timeframe}
+                      onTimeframeChange={setTimeframe}
+                    />
+                  </ScrollReveal>
 
                   {/* Tabular Overview Snapshot */}
-                  <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden">
+                  <ScrollReveal variant="up" delayMs={60}>
+                    <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden">
                     <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-4">
                       <div>
                         <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -791,6 +844,7 @@ export default function App() {
                       </table>
                     </div>
                   </section>
+                  </ScrollReveal>
                 </>
               )}
             </div>
