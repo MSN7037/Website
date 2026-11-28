@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserCourseProfile": {
+      "title": "UserCourseProfile",
+      "description": "Course configuration, academic target settings, and user preferences isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseTitle": {
+          "type": "string",
+          "description": "Title of the mathematics course being tracked.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dailyExerciseGoal": {
+          "type": "integer",
+          "description": "Target number of exercises completed per day."
+        },
+        "targetCompletionDate": {
+          "type": "string",
+          "description": "Target syllabus completion date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred color theme.",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["userId", "courseTitle", "dailyExerciseGoal", "targetCompletionDate", "theme", "createdAt", "updatedAt"]
+    },
+    "MathChapter": {
+      "title": "MathChapter",
+      "description": "A chapter in the mathematics syllabus with exercise counts and mastery progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the chapter owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display order index within the syllabus."
+        },
+        "title": {
+          "type": "string",
+          "description": "Chapter title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "topic": {
+          "type": "string",
+          "description": "Mathematics domain or branch (e.g., Calculus, Linear Algebra).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalExercises": {
+          "type": "integer",
+          "description": "Total number of exercises assigned in this chapter."
+        },
+        "completedExercises": {
+          "type": "integer",
+          "description": "Number of exercises completed in this chapter."
+        },
+        "masteryRating": {
+          "type": "integer",
+          "description": "Accuracy/mastery percentage from 0 to 100."
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow state of the chapter.",
+          "enum": ["not_started", "in_progress", "completed"]
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "Target completion date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Study notes or key theorems for this chapter.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["userId", "order", "title", "topic", "totalExercises", "completedExercises", "masteryRating", "status", "targetDate", "notes", "createdAt", "updatedAt"]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Daily or session-level mathematics study log for trend graphs and efficiency scoring.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the log owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "description": "Referenced chapter document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Snapshot title of the studied chapter.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "date": {
+          "type": "string",
+          "description": "Study date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "exercisesCompleted": {
+          "type": "integer",
+          "description": "Exercises solved in this study session."
+        },
+        "accuracyPct": {
+          "type": "integer",
+          "description": "Session problem-solving accuracy percentage (0-100)."
+        },
+        "minutesSpent": {
+          "type": "integer",
+          "description": "Study duration in minutes."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Reflection or difficulty notes.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of log creation."
+        }
+      },
+      "required": ["userId", "chapterId", "chapterTitle", "date", "exercisesCompleted", "accuracyPct", "minutesSpent", "notes", "createdAt"]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "Persisted multi-turn AI mathematics tutor message.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Message speaker role.",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text body.",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "DailyProgress": {
+      "title": "DailyProgress",
+      "description": "Daily check-in and study progress snapshot per date (YYYY-MM-DD) for the daily streak system.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the progress owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "exercisesSolved": {
+          "type": "integer",
+          "description": "Total exercises completed on this day."
+        },
+        "minutesSpent": {
+          "type": "integer",
+          "description": "Total mathematics study minutes logged on this day."
+        },
+        "goalTarget": {
+          "type": "integer",
+          "description": "Daily exercise target in effect on this date."
+        },
+        "goalMet": {
+          "type": "boolean",
+          "description": "Whether the daily exercise goal was achieved."
+        },
+        "checkedIn": {
+          "type": "boolean",
+          "description": "Whether the user actively checked in or logged progress on this date."
+        },
+        "focusTopic": {
+          "type": "string",
+          "description": "Main mathematics topic or chapter studied on this date.",
+          "maxLength": 80
+        },
+        "reflection": {
+          "type": "string",
+          "description": "Short daily study reflection or takeaway.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this daily progress record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this daily progress record was last updated."
+        }
+      },
+      "required": ["userId", "date", "exercisesSolved", "minutesSpent", "goalTarget", "goalMet", "checkedIn", "focusTopic", "reflection", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserCourseProfile" },
+      "description": "Owner-isolated course configuration and preferences."
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/MathChapter" },
+      "description": "Chapters belonging to a user's mathematics syllabus."
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Chronological mathematics study logs for trend and efficiency analytics."
+    },
+    "/users/{userId}/chatThreads/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorMessage" },
+      "description": "Multi-turn AI mathematics tutor messages."
+    },
+    "/users/{userId}/dailyProgress/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyProgress" },
+      "description": "Per-day progress snapshots powering the daily streak system."
+    }
+  }
+}

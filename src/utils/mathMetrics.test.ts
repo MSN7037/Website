@@ -1,0 +1,301 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildCsvReport,
+  buildTrendSeries,
+  calculateCourseMetrics,
+  computeStreakSummary,
+  deriveChapterStatus,
+  escapeCsvCell,
+  getDailyMathQuote,
+  validateChapterDraft,
+  validateDailyProgressDraft,
+  validateStudyLogDraft,
+} from './mathMetrics';
+import type { CourseProfile, DailyProgressRecord, MathChapter, StudyLog } from '../types/math';
+
+const sampleProfile: CourseProfile = {
+  courseTitle: 'Linear Algebra, Proofs & Applications',
+  dailyExerciseGoal: 10,
+  targetCompletionDate: '2026-12-20',
+  theme: 'light',
+};
+
+const sampleChapters: MathChapter[] = [
+  {
+    id: 'c1',
+    order: 0,
+    title: 'Vector Spaces',
+    topic: 'Linear Algebra',
+    totalExercises: 20,
+    completedExercises: 20,
+    masteryRating: 90,
+    status: 'completed',
+    targetDate: '2026-11-20',
+    notes: 'Mastered basis and dimension.',
+  },
+  {
+    id: 'c2',
+    order: 1,
+    title: 'Eigenvalues',
+    topic: 'Linear Algebra',
+    totalExercises: 30,
+    completedExercises: 15,
+    masteryRating: 80,
+    status: 'in_progress',
+    targetDate: '2026-12-01',
+    notes: 'Working on diagonalization.',
+  },
+];
+
+const sampleLogs: StudyLog[] = [
+  {
+    id: 'l1',
+    chapterId: 'c1',
+    chapterTitle: 'Vector Spaces',
+    date: '2026-11-26',
+    exercisesCompleted: 10,
+    accuracyPct: 90,
+    minutesSpent: 60,
+    notes: 'Proofs, part 1',
+  },
+  {
+    id: 'l2',
+    chapterId: 'c2',
+    chapterTitle: 'Eigenvalues',
+    date: '2026-11-27',
+    exercisesCompleted: 10,
+    accuracyPct: 80,
+    minutesSpent: 75,
+    notes: 'Characteristic equations',
+  },
+  {
+    id: 'l3',
+    chapterId: 'c2',
+    chapterTitle: 'Eigenvalues',
+    date: '2026-11-28',
+    exercisesCompleted: 5,
+    accuracyPct: 85,
+    minutesSpent: 45,
+    notes: 'Practice set',
+  },
+];
+
+import { INITIAL_CHAPTERS, createInitialStudyLogs } from './seedData';
+
+test('default chapters and study logs start empty so user controls everything', () => {
+  assert.equal(INITIAL_CHAPTERS.length, 0);
+  assert.equal(createInitialStudyLogs().length, 0);
+  const metrics = calculateCourseMetrics(INITIAL_CHAPTERS, createInitialStudyLogs(), 5, '2026-11-28');
+  assert.equal(metrics.syllabusPct, 0);
+  assert.equal(metrics.academicEfficiencyScore, 0);
+});
+
+test('calculateCourseMetrics handles empty state safely without NaN', () => {
+  const metrics = calculateCourseMetrics([], [], 10, '2026-11-28');
+  assert.equal(metrics.totalChapters, 0);
+  assert.equal(metrics.totalExercises, 0);
+  assert.equal(metrics.syllabusPct, 0);
+  assert.equal(metrics.academicEfficiencyScore, 0);
+  assert.equal(metrics.efficiencyBand, 'Needs Focus');
+});
+
+test('calculateCourseMetrics computes exact syllabus %, mastery, streak, and bounded efficiency', () => {
+  const metrics = calculateCourseMetrics(sampleChapters, sampleLogs, 10, '2026-11-28');
+  assert.equal(metrics.totalChapters, 2);
+  assert.equal(metrics.completedChapters, 1);
+  assert.equal(metrics.inProgressChapters, 1);
+  assert.equal(metrics.totalExercises, 50);
+  assert.equal(metrics.completedExercises, 35);
+  assert.equal(metrics.remainingExercises, 15);
+  assert.equal(metrics.syllabusPct, 70);
+  assert.equal(metrics.currentStreakDays, 3);
+  assert.ok(metrics.academicEfficiencyScore > 0 && metrics.academicEfficiencyScore <= 100);
+});
+
+test('deriveChapterStatus returns correct workflow state', () => {
+  assert.equal(deriveChapterStatus(0, 20), 'not_started');
+  assert.equal(deriveChapterStatus(10, 20), 'in_progress');
+  assert.equal(deriveChapterStatus(20, 20), 'completed');
+  assert.equal(deriveChapterStatus(25, 20), 'completed');
+});
+
+test('buildTrendSeries sorts chronologically and tracks cumulative syllabus percentage', () => {
+  const reversed = [...sampleLogs].reverse();
+  const points = buildTrendSeries(sampleChapters, reversed, 14);
+  assert.equal(points.length, 3);
+  assert.equal(points[0].date, '2026-11-26');
+  assert.equal(points[2].date, '2026-11-28');
+  assert.equal(points[2].cumulativeExercises, 35);
+  assert.equal(points[2].cumulativePct, 70);
+});
+
+test('getDailyMathQuote is deterministic for a date and cycles with offset', () => {
+  const q1 = getDailyMathQuote('2026-11-28', 0);
+  const q2 = getDailyMathQuote('2026-11-28', 0);
+  const q3 = getDailyMathQuote('2026-11-28', 1);
+  assert.deepEqual(q1, q2);
+  assert.notEqual(q1.text, q3.text);
+});
+
+test('validateChapterDraft rejects invalid counts and empty titles', () => {
+  assert.ok(
+    validateChapterDraft({
+      title: '   ',
+      topic: 'Calculus',
+      totalExercises: 10,
+      completedExercises: 0,
+      masteryRating: 80,
+      targetDate: '2026-12-01',
+      notes: '',
+    }),
+  );
+  assert.ok(
+    validateChapterDraft({
+      title: 'Integrals',
+      topic: 'Calculus',
+      totalExercises: 10,
+      completedExercises: 12,
+      masteryRating: 80,
+      targetDate: '2026-12-01',
+      notes: '',
+    }),
+  );
+  assert.equal(
+    validateChapterDraft({
+      title: 'Integrals',
+      topic: 'Calculus',
+      totalExercises: 10,
+      completedExercises: 6,
+      masteryRating: 80,
+      targetDate: '2026-12-01',
+      notes: '',
+    }),
+    null,
+  );
+});
+
+test('validateStudyLogDraft validates duration and accuracy bounds', () => {
+  assert.ok(
+    validateStudyLogDraft({
+      chapterId: 'c1',
+      date: '2026-11-28',
+      exercisesCompleted: 5,
+      accuracyPct: 120,
+      minutesSpent: 45,
+      notes: '',
+    }),
+  );
+  assert.equal(
+    validateStudyLogDraft({
+      chapterId: 'c1',
+      date: '2026-11-28',
+      exercisesCompleted: 5,
+      accuracyPct: 90,
+      minutesSpent: 45,
+      notes: 'Clean run',
+    }),
+    null,
+  );
+});
+
+test('escapeCsvCell and buildCsvReport properly quote commas and quotes', () => {
+  assert.equal(escapeCsvCell('Proofs, "Part 1"'), '"Proofs, ""Part 1"""');
+  const metrics = calculateCourseMetrics(sampleChapters, sampleLogs, 10, '2026-11-28');
+  const csv = buildCsvReport(sampleProfile, sampleChapters, sampleLogs, metrics);
+  assert.ok(csv.includes('"Linear Algebra, Proofs & Applications"'));
+  assert.ok(csv.includes('SECTION,Chapters'));
+  assert.ok(csv.includes('SECTION,Study Logs'));
+});
+
+test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid from daily progress records', () => {
+  const records: DailyProgressRecord[] = [
+    {
+      date: '2026-11-20',
+      exercisesSolved: 6,
+      minutesSpent: 40,
+      goalTarget: 5,
+      goalMet: true,
+      checkedIn: true,
+      focusTopic: 'Limits',
+      reflection: 'Solid start',
+    },
+    {
+      date: '2026-11-21',
+      exercisesSolved: 8,
+      minutesSpent: 50,
+      goalTarget: 5,
+      goalMet: true,
+      checkedIn: true,
+      focusTopic: 'Derivatives',
+      reflection: 'Chain rule',
+    },
+    {
+      date: '2026-11-22',
+      exercisesSolved: 5,
+      minutesSpent: 30,
+      goalTarget: 5,
+      goalMet: true,
+      checkedIn: true,
+      focusTopic: 'Derivatives',
+      reflection: 'Practice',
+    },
+    {
+      date: '2026-11-23',
+      exercisesSolved: 7,
+      minutesSpent: 45,
+      goalTarget: 5,
+      goalMet: true,
+      checkedIn: true,
+      focusTopic: 'Integrals',
+      reflection: 'Substitution',
+    },
+    {
+      date: '2026-11-27',
+      exercisesSolved: 4,
+      minutesSpent: 25,
+      goalTarget: 5,
+      goalMet: false,
+      checkedIn: true,
+      focusTopic: 'Series',
+      reflection: 'Warmup',
+    },
+  ];
+
+  const summary = computeStreakSummary([], records, 5, '2026-11-28');
+  assert.equal(summary.currentStreakDays, 1);
+  assert.equal(summary.longestStreakDays, 4);
+  assert.equal(summary.totalActiveDays, 5);
+  assert.equal(summary.todayActive, false);
+  assert.equal(summary.streakAtRisk, true);
+  assert.equal(summary.last14Days.length, 14);
+  assert.equal(summary.last14Days[13].date, '2026-11-28');
+  assert.equal(summary.last14Days[13].isToday, true);
+
+  const metrics = calculateCourseMetrics([], [], 5, '2026-11-28', records);
+  assert.equal(metrics.currentStreakDays, 1);
+  assert.equal(metrics.activeStudyDays, 5);
+  assert.ok(metrics.academicEfficiencyScore > 0);
+});
+
+test('validateDailyProgressDraft enforces bounds and requires activity', () => {
+  assert.ok(
+    validateDailyProgressDraft({
+      date: '2026-11-28',
+      exercisesSolved: 0,
+      minutesSpent: 0,
+      focusTopic: 'Algebra',
+      reflection: '',
+    }),
+  );
+  assert.equal(
+    validateDailyProgressDraft({
+      date: '2026-11-28',
+      exercisesSolved: 6,
+      minutesSpent: 35,
+      focusTopic: 'Linear Algebra',
+      reflection: 'Solved matrix rank problems',
+    }),
+    null,
+  );
+});

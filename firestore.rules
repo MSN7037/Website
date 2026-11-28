@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserCourseProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'courseTitle', 'dailyExerciseGoal', 'targetCompletionDate', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'courseTitle', 'dailyExerciseGoal', 'targetCompletionDate', 'theme', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 120
+        && data.dailyExerciseGoal is int && data.dailyExerciseGoal >= 1 && data.dailyExerciseGoal <= 500
+        && isValidDateString(data.targetCompletionDate)
+        && data.theme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMathChapter(data, userId) {
+      return data.keys().hasAll(['userId', 'order', 'title', 'topic', 'totalExercises', 'completedExercises', 'masteryRating', 'status', 'targetDate', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'order', 'title', 'topic', 'totalExercises', 'completedExercises', 'masteryRating', 'status', 'targetDate', 'notes', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.order is int && data.order >= 0 && data.order <= 1000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 60
+        && data.totalExercises is int && data.totalExercises >= 1 && data.totalExercises <= 10000
+        && data.completedExercises is int && data.completedExercises >= 0 && data.completedExercises <= data.totalExercises
+        && data.masteryRating is int && data.masteryRating >= 0 && data.masteryRating <= 100
+        && data.status in ['not_started', 'in_progress', 'completed']
+        && isValidDateString(data.targetDate)
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyLog(data, userId) {
+      return data.keys().hasAll(['userId', 'chapterId', 'chapterTitle', 'date', 'exercisesCompleted', 'accuracyPct', 'minutesSpent', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'chapterId', 'chapterTitle', 'date', 'exercisesCompleted', 'accuracyPct', 'minutesSpent', 'notes', 'createdAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.chapterId)
+        && data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 140
+        && isValidDateString(data.date)
+        && data.exercisesCompleted is int && data.exercisesCompleted >= 0 && data.exercisesCompleted <= 1000
+        && data.accuracyPct is int && data.accuracyPct >= 0 && data.accuracyPct <= 100
+        && data.minutesSpent is int && data.minutesSpent >= 1 && data.minutesSpent <= 1440
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTutorMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'role', 'content', 'createdAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDailyProgress(data, userId, dateId) {
+      return data.keys().hasAll(['userId', 'date', 'exercisesSolved', 'minutesSpent', 'goalTarget', 'goalMet', 'checkedIn', 'focusTopic', 'reflection', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'date', 'exercisesSolved', 'minutesSpent', 'goalTarget', 'goalMet', 'checkedIn', 'focusTopic', 'reflection', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidDateString(data.date)
+        && data.date == dateId
+        && data.exercisesSolved is int && data.exercisesSolved >= 0 && data.exercisesSolved <= 2000
+        && data.minutesSpent is int && data.minutesSpent >= 0 && data.minutesSpent <= 1440
+        && data.goalTarget is int && data.goalTarget >= 1 && data.goalTarget <= 500
+        && data.goalMet is bool
+        && data.checkedIn is bool
+        && data.focusTopic is string && data.focusTopic.size() <= 80
+        && data.reflection is string && data.reflection.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserCourseProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserCourseProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courseTitle', 'dailyExerciseGoal', 'targetCompletionDate', 'theme', 'updatedAt']);
+      allow delete: if false;
+
+      match /chapters/{chapterId} {
+        allow get: if isValidId(userId) && isValidId(chapterId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isOwner(userId)
+          && isValidMathChapter(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isOwner(userId)
+          && isValidMathChapter(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedExercises', 'masteryRating', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'title', 'topic', 'totalExercises', 'completedExercises', 'masteryRating', 'status', 'targetDate', 'notes', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(chapterId) && isOwner(userId);
+      }
+
+      match /studyLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidStudyLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId));
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      match /chatThreads/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidTutorMessage(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      match /dailyProgress/{dateId} {
+        allow get: if isValidId(userId) && isValidId(dateId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(dateId)
+          && isValidDateString(dateId)
+          && isOwner(userId)
+          && isValidDailyProgress(incoming(), userId, dateId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(dateId)
+          && isValidDateString(dateId)
+          && isOwner(userId)
+          && isValidDailyProgress(incoming(), userId, dateId)
+          && incoming().userId == existing().userId
+          && incoming().date == existing().date
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['exercisesSolved', 'minutesSpent', 'goalTarget', 'goalMet', 'checkedIn', 'focusTopic', 'reflection', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(dateId) && isOwner(userId);
+      }
+    }
+  }
+}

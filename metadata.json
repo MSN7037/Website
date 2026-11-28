@@ -1,0 +1,6 @@
+{
+  "name": "EulerLedger — Mathematics Progress & Efficiency Tracker",
+  "description": "Track mathematics course chapters, exercises, syllabus completion, academic efficiency, and historical study trends with cloud sync, PDF/CSV exports, Google Workspace integration, and an AI math tutor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
