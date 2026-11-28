@@ -111,7 +111,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
                 Syllabus: {activePoint.pt.cumulativePct.toFixed(1)}%
               </span>
               <span className="font-mono tabular-nums">
-                Solved: {activePoint.pt.exercisesSolved} ex
+                Solved: {activePoint.pt.exercisesSolved} qs
               </span>
               <span className="font-mono tabular-nums">
                 Duration: {activePoint.pt.minutesSpent} min
