@@ -614,7 +614,7 @@ export default function App() {
               </ScrollReveal>
 
               {/* Total Academic Efficiency Progress Bar */}
-              <ScrollReveal variant="scale" delayMs={60}>
+              <ScrollReveal variant="up" delayMs={60}>
                 <EfficiencyBar
                   metrics={metrics}
                   dailyGoal={profile.dailyExerciseGoal}
@@ -634,7 +634,7 @@ export default function App() {
               </ScrollReveal>
 
               {/* 4-Column KPI Summary Strip */}
-              <ScrollReveal variant="scale" delayMs={50}>
+              <ScrollReveal variant="up" delayMs={50}>
                 <section
                   aria-label="Course Key Metrics"
                   className="pro-card grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden"

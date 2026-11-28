@@ -272,7 +272,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       {/* Main Two-Column Setup: Manual Creation Form + Interactive Study Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Manual Flashcard Creation Panel */}
-        <ScrollReveal variant="left" delayMs={40} className="lg:col-span-5">
+        <ScrollReveal variant="up" delayMs={40} className="lg:col-span-5">
         <section
           aria-label="Create Formula Flashcard"
           className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"
@@ -414,7 +414,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         </ScrollReveal>
 
         {/* Interactive Flip Study Deck */}
-        <ScrollReveal variant="right" delayMs={80} className="lg:col-span-7">
+        <ScrollReveal variant="up" delayMs={80} className="lg:col-span-7">
         <section
           aria-label="Interactive Flashcard Practice"
           className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 space-y-4"

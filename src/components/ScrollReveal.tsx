@@ -7,7 +7,7 @@ interface ScrollRevealProps {
   variant?: RevealVariant;
   delayMs?: number;
   className?: string;
-  once?: boolean;
+  retriggerOnScrollDown?: boolean;
 }
 
 const VARIANT_CLASS: Record<RevealVariant, string> = {
@@ -22,7 +22,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   variant = 'up',
   delayMs = 0,
   className = '',
-  once = true,
+  retriggerOnScrollDown = true,
 }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState<boolean>(() => {
@@ -40,16 +40,24 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       return;
     }
 
-    // Immediately reveal elements already within or near the initial viewport
-    const rect = el.getBoundingClientRect();
-    if (rect.top <= window.innerHeight * 0.96 && rect.bottom >= 0) {
-      const raf = requestAnimationFrame(() => setVisible(true));
-      return () => cancelAnimationFrame(raf);
+    let raf1 = 0;
+    let raf2 = 0;
+
+    // If the banner starts already inside the initial viewport, double-RAF guarantees
+    // the browser paints the starting offset before swiping it cleanly upward.
+    const initialRect = el.getBoundingClientRect();
+    if (initialRect.top < window.innerHeight * 0.85 && initialRect.bottom > 0) {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setVisible(true));
+      });
     }
 
     if (typeof IntersectionObserver === 'undefined') {
       setVisible(true);
-      return;
+      return () => {
+        if (raf1) cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
     }
 
     const observer = new IntersectionObserver(
@@ -57,23 +65,28 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
         for (const entry of entries) {
           if (entry.isIntersecting) {
             setVisible(true);
-            if (once) {
+            if (!retriggerOnScrollDown) {
               observer.unobserve(entry.target);
             }
-          } else if (!once) {
+          } else if (retriggerOnScrollDown && entry.boundingClientRect.top >= window.innerHeight * 0.98) {
+            // Reset only when scrolling back up so scrolling down swipes the banner up again
             setVisible(false);
           }
         }
       },
       {
-        threshold: 0.08,
-        rootMargin: '0px 0px -32px 0px',
+        threshold: 0.06,
+        rootMargin: '0px 0px -36px 0px',
       },
     );
 
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [once]);
+    return () => {
+      if (raf1) cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      observer.disconnect();
+    };
+  }, [retriggerOnScrollDown]);
 
   return (
     <div
