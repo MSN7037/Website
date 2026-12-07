@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { CourseMetrics, CourseProfile, MathChapter, StudyLog } from '../types/math';
+import type { CourseMetrics, CourseProfile, MathChapter, MathExercise, StudyLog } from '../types/math';
 import { roundToOneDecimal } from './mathMetrics';
 
 export function exportProgressPdf(
@@ -8,6 +8,7 @@ export function exportProgressPdf(
   chapters: MathChapter[],
   logs: StudyLog[],
   metrics: CourseMetrics,
+  exercises: MathExercise[] = [],
 ): void {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const generatedDate = new Date().toISOString().slice(0, 10);
@@ -25,65 +26,100 @@ export function exportProgressPdf(
   // Summary KPIs
   autoTable(doc, {
     startY: 84,
-    head: [['Syllabus Done', 'Questions Solved', 'Academic Efficiency', 'Weighted Mastery', 'Study Time']],
+    head: [['Syllabus Done', 'Exercises', 'Questions Solved', 'Academic Efficiency', 'Weighted Mastery', 'Study Time']],
     body: [[
       `${metrics.syllabusPct}%`,
-      `${metrics.completedQuestions} / ${metrics.totalQuestions}`,
+      `${metrics.completedExercises} / ${metrics.totalExercises}`,
+      `${metrics.completedQuestions} / ${metrics.totalQuestions} qs`,
       `${metrics.academicEfficiencyScore}% (${metrics.efficiencyBand})`,
       `${metrics.weightedMasteryPct}%`,
       `${roundToOneDecimal(metrics.totalStudyMinutes / 60)} hrs (${metrics.currentStreakDays}d streak)`,
     ]],
     theme: 'grid',
-    headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 9 },
-    bodyStyles: { fontSize: 9, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5, textColor: [15, 23, 42] },
     margin: { left: 40, right: 40 },
   });
 
-  const afterSummaryY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
+  let currentY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 150;
+
+  if (exercises.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Exercise-by-Exercise Progress', 40, currentY + 24);
+
+    autoTable(doc, {
+      startY: currentY + 34,
+      head: [['Exercise', 'Topic', 'Questions', 'Done %', 'Mastery', 'Target Date']],
+      body: [...exercises]
+        .sort((a, b) => a.order - b.order)
+        .map((ex) => {
+          const pct = ex.totalQuestions > 0 ? roundToOneDecimal((ex.completedQuestions / ex.totalQuestions) * 100) : 0;
+          return [
+            ex.title,
+            ex.topic,
+            `${ex.completedQuestions} / ${ex.totalQuestions} qs`,
+            `${pct}%`,
+            `${ex.masteryRating}%`,
+            ex.targetDate,
+          ];
+        }),
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5 },
+      bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+      margin: { left: 40, right: 40 },
+    });
+
+    currentY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? currentY + 120;
+  }
+
+  if (chapters.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Chapter-by-Chapter Syllabus Progress', 40, currentY + 24);
+
+    autoTable(doc, {
+      startY: currentY + 34,
+      head: [['Chapter', 'Topic', 'Questions', 'Done %', 'Mastery', 'Target Date']],
+      body: [...chapters]
+        .sort((a, b) => a.order - b.order)
+        .map((ch) => {
+          const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
+          return [
+            ch.title,
+            ch.topic,
+            `${ch.completedQuestions} / ${ch.totalQuestions}`,
+            `${pct}%`,
+            `${ch.masteryRating}%`,
+            ch.targetDate,
+          ];
+        }),
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5 },
+      bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+      margin: { left: 40, right: 40 },
+    });
+
+    currentY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? currentY + 120;
+  }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
-  doc.text('Chapter-by-Chapter Syllabus Progress', 40, afterSummaryY + 24);
+  doc.text('Recent Study Sessions', 40, currentY + 24);
 
   autoTable(doc, {
-    startY: afterSummaryY + 34,
-    head: [['Chapter', 'Topic', 'Questions', 'Done %', 'Mastery', 'Target Date']],
-    body: [...chapters]
-      .sort((a, b) => a.order - b.order)
-      .map((ch) => {
-        const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
-        return [
-          ch.title,
-          ch.topic,
-          `${ch.completedQuestions} / ${ch.totalQuestions}`,
-          `${pct}%`,
-          `${ch.masteryRating}%`,
-          ch.targetDate,
-        ];
-      }),
-    theme: 'striped',
-    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8.5 },
-    bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
-    margin: { left: 40, right: 40 },
-  });
-
-  const afterChaptersY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 360;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('Recent Study Sessions', 40, afterChaptersY + 24);
-
-  autoTable(doc, {
-    startY: afterChaptersY + 34,
-    head: [['Date', 'Chapter', 'Solved', 'Accuracy', 'Duration', 'Notes']],
+    startY: currentY + 34,
+    head: [['Date', 'Exercise / Chapter', 'Solved', 'Accuracy', 'Duration', 'Notes']],
     body: [...logs]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 15)
       .map((l) => [
         l.date,
-        l.chapterTitle,
-        String(l.questionsCompleted),
+        l.exerciseTitle || l.chapterTitle,
+        `${l.questionsCompleted} qs`,
         `${l.accuracyPct}%`,
         `${l.minutesSpent}m`,
         l.notes || '-',

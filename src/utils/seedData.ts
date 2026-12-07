@@ -1,4 +1,4 @@
-import type { CourseProfile, MathChapter, StudyLog } from '../types/math';
+import type { CourseProfile, MathChapter, MathExercise, StudyLog } from '../types/math';
 
 export const DEFAULT_PROFILE: CourseProfile = {
   courseTitle: 'My Mathematics Course',
@@ -8,6 +8,7 @@ export const DEFAULT_PROFILE: CourseProfile = {
 };
 
 export const INITIAL_CHAPTERS: MathChapter[] = [];
+export const INITIAL_EXERCISES: MathExercise[] = [];
 
 export function createInitialStudyLogs(): StudyLog[] {
   return [];

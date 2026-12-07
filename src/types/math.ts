@@ -20,10 +20,37 @@ export interface MathChapter {
   notes: string;
 }
 
+export interface MathExercise {
+  id: string;
+  order: number;
+  title: string;
+  topic: string;
+  chapterId?: string;
+  totalQuestions: number;
+  completedQuestions: number;
+  masteryRating: number; // 0-100
+  status: ChapterStatus;
+  targetDate: string; // YYYY-MM-DD
+  notes: string;
+}
+
+export interface ExerciseStats {
+  totalQuestions: number;
+  completedQuestions: number;
+  remainingQuestions: number;
+  completionPct: number;
+  sessionsCount: number;
+  loggedQuestions: number;
+  totalMinutes: number;
+  avgAccuracyPct: number;
+}
+
 export interface StudyLog {
   id: string;
   chapterId: string;
   chapterTitle: string;
+  exerciseId?: string;
+  exerciseTitle?: string;
   date: string; // YYYY-MM-DD
   questionsCompleted: number;
   accuracyPct: number; // 0-100
@@ -99,6 +126,9 @@ export interface CourseMetrics {
   totalChapters: number;
   completedChapters: number;
   inProgressChapters: number;
+  totalExercises: number;
+  completedExercises: number;
+  inProgressExercises: number;
   totalQuestions: number;
   completedQuestions: number;
   remainingQuestions: number;

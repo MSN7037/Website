@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Download, FileSpreadsheet, Sparkles, Trash2 } from 'lucide-react';
-import type { CourseMetrics, CourseProfile, MathChapter, StudyLog, TrendPoint } from '../types/math';
+import type { CourseMetrics, CourseProfile, MathChapter, MathExercise, StudyLog, TrendPoint } from '../types/math';
 import { TrendCharts } from './TrendCharts';
 import { ScrollReveal } from './ScrollReveal';
 
 interface AnalyticsViewProps {
   profile: CourseProfile;
   chapters: MathChapter[];
+  exercises: MathExercise[];
   logs: StudyLog[];
   metrics: CourseMetrics;
   trendPoints: TrendPoint[];
@@ -28,6 +29,7 @@ interface GeminiAnalysis {
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   profile,
   chapters,
+  exercises,
   logs,
   metrics,
   trendPoints,
@@ -53,6 +55,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           courseTitle: profile.courseTitle,
           metrics,
           chapters,
+          exercises,
           recentLogs: logs.slice(0, 12),
         }),
       });
@@ -88,7 +91,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <button
             type="button"
             onClick={runDiagnosis}
-            disabled={analyzing || chapters.length === 0}
+            disabled={analyzing || (chapters.length === 0 && exercises.length === 0)}
             className="pro-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -153,6 +156,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <TrendCharts
           points={trendPoints}
           chapters={chapters}
+          exercises={exercises}
           timeframe={timeframe}
           onTimeframeChange={onTimeframeChange}
         />
@@ -189,7 +193,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-900/60">
                   <th className="py-2.5 px-4">Date</th>
-                  <th className="py-2.5 px-4">Chapter</th>
+                  <th className="py-2.5 px-4">Exercise / Chapter</th>
                   <th className="py-2.5 px-4 text-right">Solved</th>
                   <th className="py-2.5 px-4 text-right">Accuracy</th>
                   <th className="py-2.5 px-4 text-right">Duration</th>
@@ -204,10 +208,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                       {log.date}
                     </td>
                     <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100 max-w-[240px] truncate">
-                      {log.chapterTitle}
+                      {log.exerciseTitle || log.chapterTitle}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200">
-                      {log.questionsCompleted}
+                      {log.questionsCompleted} qs
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200">
                       {log.accuracyPct}%

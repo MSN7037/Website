@@ -4,16 +4,18 @@ import {
   buildCsvReport,
   buildTrendSeries,
   calculateCourseMetrics,
+  computeExerciseStats,
   computeStreakSummary,
   deriveChapterStatus,
   escapeCsvCell,
   getDailyMathQuote,
   validateChapterDraft,
   validateDailyProgressDraft,
+  validateExerciseDraft,
   validateFlashcardDraft,
   validateStudyLogDraft,
 } from './mathMetrics';
-import type { CourseProfile, DailyProgressRecord, MathChapter, StudyLog } from '../types/math';
+import type { CourseProfile, DailyProgressRecord, MathChapter, MathExercise, StudyLog } from '../types/math';
 
 const sampleProfile: CourseProfile = {
   courseTitle: 'Linear Algebra, Proofs & Applications',
@@ -82,13 +84,15 @@ const sampleLogs: StudyLog[] = [
   },
 ];
 
-import { INITIAL_CHAPTERS, createInitialStudyLogs } from './seedData';
+import { INITIAL_CHAPTERS, INITIAL_EXERCISES, createInitialStudyLogs } from './seedData';
 
-test('default chapters and study logs start empty so user controls everything', () => {
+test('default chapters, exercises, and study logs start empty so user controls everything', () => {
   assert.equal(INITIAL_CHAPTERS.length, 0);
+  assert.equal(INITIAL_EXERCISES.length, 0);
   assert.equal(createInitialStudyLogs().length, 0);
-  const metrics = calculateCourseMetrics(INITIAL_CHAPTERS, createInitialStudyLogs(), 5, '2026-11-28');
+  const metrics = calculateCourseMetrics(INITIAL_CHAPTERS, createInitialStudyLogs(), 5, '2026-11-28', [], INITIAL_EXERCISES);
   assert.equal(metrics.syllabusPct, 0);
+  assert.equal(metrics.totalExercises, 0);
   assert.equal(metrics.academicEfficiencyScore, 0);
 });
 
@@ -328,4 +332,123 @@ test('validateFlashcardDraft requires non-empty front prompt and back formula', 
     }),
     null,
   );
+});
+
+test('validateExerciseDraft enforces bounds and accepts valid exercise definitions', () => {
+  assert.ok(
+    validateExerciseDraft({
+      title: '   ',
+      topic: 'Calculus',
+      totalQuestions: 15,
+      completedQuestions: 0,
+      masteryRating: 80,
+      targetDate: '2026-12-01',
+      notes: '',
+    }),
+  );
+  assert.ok(
+    validateExerciseDraft({
+      title: 'Exercise 1.1',
+      topic: 'Calculus',
+      totalQuestions: 15,
+      completedQuestions: 20,
+      masteryRating: 80,
+      targetDate: '2026-12-01',
+      notes: '',
+    }),
+  );
+  assert.equal(
+    validateExerciseDraft({
+      title: 'Exercise 1.1',
+      topic: 'Calculus',
+      totalQuestions: 15,
+      completedQuestions: 5,
+      masteryRating: 85,
+      targetDate: '2026-12-01',
+      notes: 'Limits drill',
+    }),
+    null,
+  );
+});
+
+test('computeExerciseStats and calculateCourseMetrics track per-exercise stats without double counting linked chapters', () => {
+  const exercises: MathExercise[] = [
+    {
+      id: 'ex1',
+      order: 0,
+      title: 'Exercise 1.1',
+      topic: 'Linear Algebra',
+      chapterId: 'c1',
+      totalQuestions: 20,
+      completedQuestions: 10,
+      masteryRating: 88,
+      status: 'in_progress',
+      targetDate: '2026-12-10',
+      notes: '',
+    },
+    {
+      id: 'ex2',
+      order: 1,
+      title: 'Exercise 2.1',
+      topic: 'Linear Algebra',
+      totalQuestions: 10,
+      completedQuestions: 10,
+      masteryRating: 95,
+      status: 'completed',
+      targetDate: '2026-12-12',
+      notes: '',
+    },
+  ];
+
+  const exLogs: StudyLog[] = [
+    {
+      id: 'el1',
+      chapterId: 'c1',
+      chapterTitle: 'Vector Spaces',
+      exerciseId: 'ex1',
+      exerciseTitle: 'Exercise 1.1',
+      date: '2026-11-27',
+      questionsCompleted: 6,
+      accuracyPct: 84,
+      minutesSpent: 35,
+      notes: 'First pass',
+    },
+    {
+      id: 'el2',
+      chapterId: 'c1',
+      chapterTitle: 'Vector Spaces',
+      exerciseId: 'ex1',
+      exerciseTitle: 'Exercise 1.1',
+      date: '2026-11-28',
+      questionsCompleted: 4,
+      accuracyPct: 92,
+      minutesSpent: 25,
+      notes: 'Completed review',
+    },
+  ];
+
+  const exStats = computeExerciseStats(exercises[0], exLogs);
+  assert.equal(exStats.completedQuestions, 10);
+  assert.equal(exStats.remainingQuestions, 10);
+  assert.equal(exStats.completionPct, 50);
+  assert.equal(exStats.sessionsCount, 2);
+  assert.equal(exStats.loggedQuestions, 10);
+  assert.equal(exStats.totalMinutes, 60);
+  assert.equal(exStats.avgAccuracyPct, 88);
+
+  // c1 is linked to ex1, while c2 is unlinked -> total questions = ex1(20) + ex2(10) + c2(30) = 60
+  const metrics = calculateCourseMetrics(sampleChapters, exLogs, 5, '2026-11-28', [], exercises);
+  assert.equal(metrics.totalExercises, 2);
+  assert.equal(metrics.completedExercises, 1);
+  assert.equal(metrics.inProgressExercises, 1);
+  assert.equal(metrics.totalQuestions, 60);
+  assert.equal(metrics.completedQuestions, 35);
+  assert.equal(metrics.syllabusPct, 58.3);
+
+  const trend = buildTrendSeries([], exLogs, 14, [], exercises);
+  assert.equal(trend.length, 2);
+  assert.equal(trend[0].questionsSolved, 6);
+  assert.equal(trend[1].questionsSolved, 4);
+  assert.equal(trend[1].cumulativeQuestions, 20);
+  assert.equal(trend[1].cumulativePct, 66.7);
 });

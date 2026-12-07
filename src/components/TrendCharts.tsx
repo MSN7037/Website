@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import type { MathChapter, TrendPoint } from '../types/math';
+import type { MathChapter, MathExercise, TrendPoint } from '../types/math';
 import { roundToOneDecimal } from '../utils/mathMetrics';
 
 interface TrendChartsProps {
   points: TrendPoint[];
   chapters: MathChapter[];
+  exercises?: MathExercise[];
   timeframe: '7d' | '14d' | 'all';
   onTimeframeChange: (tf: '7d' | '14d' | 'all') => void;
 }
@@ -12,6 +13,7 @@ interface TrendChartsProps {
 export const TrendCharts: React.FC<TrendChartsProps> = ({
   points,
   chapters,
+  exercises = [],
   timeframe,
   onTimeframeChange,
 }) => {
@@ -45,10 +47,31 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
     return { width, height, padLeft, padTop, innerW, innerH, coords, maxDaily };
   }, [points]);
 
-  const sortedChapters = useMemo(
-    () => [...chapters].sort((a, b) => a.order - b.order),
-    [chapters],
-  );
+  const breakdownItems = useMemo(() => {
+    const linkedChapterIds = new Set(
+      exercises.map((ex) => ex.chapterId).filter((id): id is string => Boolean(id)),
+    );
+    const sortedExercises = [...exercises]
+      .sort((a, b) => a.order - b.order)
+      .map((ex) => ({
+        id: `ex-${ex.id}`,
+        title: ex.title,
+        subtitle: ex.topic,
+        totalQuestions: ex.totalQuestions,
+        completedQuestions: ex.completedQuestions,
+      }));
+    const unlinkedChapters = [...chapters]
+      .filter((ch) => !linkedChapterIds.has(ch.id))
+      .sort((a, b) => a.order - b.order)
+      .map((ch) => ({
+        id: `ch-${ch.id}`,
+        title: ch.title,
+        subtitle: ch.topic,
+        totalQuestions: ch.totalQuestions,
+        completedQuestions: ch.completedQuestions,
+      }));
+    return [...sortedExercises, ...unlinkedChapters];
+  }, [chapters, exercises]);
 
   const activePoint =
     hoveredIdx !== null && chartGeometry.coords[hoveredIdx]
@@ -258,27 +281,27 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
         )}
       </div>
 
-      {/* Right: Chapter Completion Graphical Bars */}
+      {/* Right: Exercise & Chapter Completion Graphical Bars */}
       <div className="xl:col-span-5 pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-col">
         <div className="mb-4">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Chapter Completion Breakdown
+            {exercises.length > 0 ? 'Exercise Completion Breakdown' : 'Chapter Completion Breakdown'}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Question completion and mastery score by chapter
+            Question completion across {exercises.length > 0 ? 'exercises and syllabus items' : 'chapters'}
           </p>
         </div>
 
-        {sortedChapters.length === 0 ? (
+        {breakdownItems.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400 py-10">
-            Add chapters to visualize syllabus completion.
+            Add exercises or chapters to visualize completion.
           </div>
         ) : (
           <div className="space-y-3.5 overflow-y-auto max-h-[280px] pr-1">
-            {sortedChapters.map((ch) => {
+            {breakdownItems.map((item) => {
               const pct =
-                ch.totalQuestions > 0
-                  ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
+                item.totalQuestions > 0
+                  ? roundToOneDecimal((item.completedQuestions / item.totalQuestions) * 100)
                   : 0;
               const barColor =
                 pct >= 100
@@ -288,13 +311,13 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
                     : 'bg-slate-300 dark:bg-slate-700';
 
               return (
-                <div key={ch.id} className="space-y-1.5">
+                <div key={item.id} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                      {ch.title}
+                      {item.title}
                     </span>
                     <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
-                      {ch.completedQuestions}/{ch.totalQuestions} · {pct}%
+                      {item.completedQuestions}/{item.totalQuestions} qs · {pct}%
                     </span>
                   </div>
                   <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">

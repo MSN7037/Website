@@ -6,13 +6,10 @@ import {
   Layers,
   LayoutDashboard,
   Menu,
-  Minus,
   Moon,
-  Pencil,
   Plus,
   Settings,
   Sun,
-  Trash2,
   X,
 } from 'lucide-react';
 import type {
@@ -23,6 +20,7 @@ import type {
   FlashcardStatus,
   FormulaFlashcard,
   MathChapter,
+  MathExercise,
   StudyLog,
 } from './types/math';
 import {
@@ -32,14 +30,14 @@ import {
   computeStreakSummary,
   deriveChapterStatus,
   getDailyMathQuote,
-  roundToOneDecimal,
 } from './utils/mathMetrics';
-import { createInitialStudyLogs, DEFAULT_PROFILE, INITIAL_CHAPTERS } from './utils/seedData';
+import { createInitialStudyLogs, DEFAULT_PROFILE, INITIAL_CHAPTERS, INITIAL_EXERCISES } from './utils/seedData';
 import { exportProgressPdf } from './utils/pdfExport';
 import { QuoteBanner } from './components/QuoteBanner';
-import { EfficiencyBar } from './components/EfficiencyBar';
-import { DailyStreakCard } from './components/DailyStreakCard';
-import { TrendCharts } from './components/TrendCharts';
+import { CondensedStatsAndStreak } from './components/CondensedStatsAndStreak';
+import { ExerciseBanners } from './components/ExerciseBanners';
+import { ExerciseModal } from './components/ExerciseModal';
+import { ExerciseDetailModal, type DailyExerciseQuestionsInput } from './components/ExerciseDetailModal';
 import { SyllabusView } from './components/SyllabusView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { FlashcardsView } from './components/FlashcardsView';
@@ -55,6 +53,7 @@ const STORAGE_KEY = 'mathtrack_state_v2';
 interface LocalState {
   profile: CourseProfile;
   chapters: MathChapter[];
+  exercises: MathExercise[];
   logs: StudyLog[];
   dailyRecords: DailyProgressRecord[];
   flashcards: FormulaFlashcard[];
@@ -95,10 +94,30 @@ function loadInitialLocalState(): LocalState {
           targetDate: String(ch.targetDate ?? DEFAULT_PROFILE.targetCompletionDate),
           notes: String(ch.notes ?? ''),
         }));
+        const exercises: MathExercise[] = Array.isArray(parsed.exercises)
+          ? (parsed.exercises as Array<Record<string, unknown>>).map((ex) => ({
+              id: String(ex.id ?? ''),
+              order: Number(ex.order ?? 0),
+              title: String(ex.title ?? ''),
+              topic: String(ex.topic ?? 'Mathematics'),
+              chapterId: typeof ex.chapterId === 'string' && ex.chapterId ? ex.chapterId : undefined,
+              totalQuestions: Number(ex.totalQuestions ?? 1),
+              completedQuestions: Number(ex.completedQuestions ?? 0),
+              masteryRating: Number(ex.masteryRating ?? 0),
+              status:
+                ex.status === 'completed' || ex.status === 'in_progress'
+                  ? ex.status
+                  : deriveChapterStatus(Number(ex.completedQuestions ?? 0), Number(ex.totalQuestions ?? 1)),
+              targetDate: String(ex.targetDate ?? DEFAULT_PROFILE.targetCompletionDate),
+              notes: String(ex.notes ?? ''),
+            }))
+          : [];
         const logs: StudyLog[] = (parsed.logs as Array<Record<string, unknown>>).map((log) => ({
           id: String(log.id ?? ''),
           chapterId: String(log.chapterId ?? ''),
           chapterTitle: String(log.chapterTitle ?? ''),
+          exerciseId: typeof log.exerciseId === 'string' && log.exerciseId ? log.exerciseId : undefined,
+          exerciseTitle: typeof log.exerciseTitle === 'string' && log.exerciseTitle ? log.exerciseTitle : undefined,
           date: String(log.date ?? ''),
           questionsCompleted: Number(log.questionsCompleted ?? log.exercisesCompleted ?? 0),
           accuracyPct: Number(log.accuracyPct ?? 0),
@@ -121,6 +140,7 @@ function loadInitialLocalState(): LocalState {
         return {
           profile,
           chapters,
+          exercises,
           logs,
           dailyRecords,
           flashcards: Array.isArray(parsed.flashcards) ? (parsed.flashcards as FormulaFlashcard[]) : [],
@@ -133,6 +153,7 @@ function loadInitialLocalState(): LocalState {
   return {
     profile: DEFAULT_PROFILE,
     chapters: INITIAL_CHAPTERS,
+    exercises: INITIAL_EXERCISES,
     logs: createInitialStudyLogs(),
     dailyRecords: [],
     flashcards: [],
@@ -150,6 +171,7 @@ export default function App() {
   const initialState = useMemo(() => loadInitialLocalState(), []);
   const [profile, setProfile] = useState<CourseProfile>(initialState.profile);
   const [chapters, setChapters] = useState<MathChapter[]>(initialState.chapters);
+  const [exercises, setExercises] = useState<MathExercise[]>(initialState.exercises);
   const [logs, setLogs] = useState<StudyLog[]>(initialState.logs);
   const [dailyRecords, setDailyRecords] = useState<DailyProgressRecord[]>(initialState.dailyRecords);
   const [flashcards, setFlashcards] = useState<FormulaFlashcard[]>(initialState.flashcards);
@@ -170,6 +192,10 @@ export default function App() {
   // Modals
   const [chapterModalOpen, setChapterModalOpen] = useState(false);
   const [editingChapter, setEditingChapter] = useState<MathChapter | null>(null);
+  const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
+  const [editingExercise, setEditingExercise] = useState<MathExercise | null>(null);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
+  const [exerciseToDelete, setExerciseToDelete] = useState<MathExercise | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logDefaultChapterId, setLogDefaultChapterId] = useState<string | undefined>(undefined);
   const [chapterToDelete, setChapterToDelete] = useState<MathChapter | null>(null);
@@ -213,21 +239,21 @@ export default function App() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [activeTab, chapters.length, flashcards.length]);
+  }, [activeTab, chapters.length, exercises.length, flashcards.length]);
 
   // Persist local state
   useEffect(() => {
     try {
-      const payload: LocalState = { profile, chapters, logs, dailyRecords, flashcards };
+      const payload: LocalState = { profile, chapters, exercises, logs, dailyRecords, flashcards };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [profile, chapters, logs, dailyRecords, flashcards]);
+  }, [profile, chapters, exercises, logs, dailyRecords, flashcards]);
 
   const metrics = useMemo(
-    () => calculateCourseMetrics(chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords),
-    [chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords],
+    () => calculateCourseMetrics(chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords, exercises),
+    [chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords, exercises],
   );
 
   const streakSummary = useMemo(
@@ -237,13 +263,20 @@ export default function App() {
 
   const trendPoints = useMemo(() => {
     const limit = timeframe === '7d' ? 7 : timeframe === '14d' ? 14 : 365;
-    return buildTrendSeries(chapters, logs, limit, dailyRecords);
-  }, [chapters, logs, timeframe, dailyRecords]);
+    return buildTrendSeries(chapters, logs, limit, dailyRecords, exercises);
+  }, [chapters, logs, timeframe, dailyRecords, exercises]);
 
   const currentTopic = useMemo(() => {
+    const activeEx = exercises.find((e) => e.status === 'in_progress') ?? exercises[0];
+    if (activeEx) return activeEx.topic;
     const active = chapters.find((c) => c.status === 'in_progress') ?? chapters[0];
     return active?.topic ?? 'Mathematics';
-  }, [chapters]);
+  }, [exercises, chapters]);
+
+  const selectedExercise = useMemo(
+    () => exercises.find((e) => e.id === selectedExerciseId) ?? null,
+    [exercises, selectedExerciseId],
+  );
 
   const handleToggleTheme = useCallback(() => {
     setProfile((prev) => ({
@@ -266,9 +299,11 @@ export default function App() {
       theme: profile.theme,
     };
     setChapters([]);
+    setExercises([]);
     setLogs([]);
     setDailyRecords([]);
     setFlashcards([]);
+    setSelectedExerciseId(null);
     setProfile(resetProfile);
     setClearAllConfirmOpen(false);
   }, [profile.theme]);
@@ -324,6 +359,90 @@ export default function App() {
     [todayIso],
   );
 
+  const handleSaveExercise = useCallback((exercise: MathExercise, isNew: boolean) => {
+    setExercises((prev) => {
+      if (isNew) {
+        return [...prev, exercise];
+      }
+      return prev.map((ex) => (ex.id === exercise.id ? exercise : ex));
+    });
+    if (!isNew) {
+      setLogs((prev) =>
+        prev.map((l) => (l.exerciseId === exercise.id ? { ...l, exerciseTitle: exercise.title } : l)),
+      );
+    }
+  }, []);
+
+  const handleConfirmDeleteExercise = useCallback(() => {
+    if (!exerciseToDelete) return;
+    const idToDelete = exerciseToDelete.id;
+    setExercises((prev) => prev.filter((ex) => ex.id !== idToDelete));
+    if (selectedExerciseId === idToDelete) {
+      setSelectedExerciseId(null);
+    }
+    setExerciseToDelete(null);
+  }, [exerciseToDelete, selectedExerciseId]);
+
+  const handleAddDailyExerciseQuestions = useCallback(
+    (exerciseId: string, input: DailyExerciseQuestionsInput) => {
+      const targetExercise = exercises.find((ex) => ex.id === exerciseId);
+      if (!targetExercise) return;
+
+      const linkedChapter = targetExercise.chapterId
+        ? chapters.find((ch) => ch.id === targetExercise.chapterId)
+        : undefined;
+
+      setExercises((prev) =>
+        prev.map((ex) => {
+          if (ex.id !== exerciseId) return ex;
+          const nextCompleted = Math.min(ex.totalQuestions, ex.completedQuestions + input.questionsCompleted);
+          const nextMastery =
+            ex.masteryRating > 0
+              ? Math.round(ex.masteryRating * 0.65 + input.accuracyPct * 0.35)
+              : input.accuracyPct;
+          return {
+            ...ex,
+            completedQuestions: nextCompleted,
+            masteryRating: nextMastery,
+            status: deriveChapterStatus(nextCompleted, ex.totalQuestions),
+          };
+        }),
+      );
+
+      const newLog: StudyLog = {
+        id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        chapterId: linkedChapter?.id ?? '',
+        chapterTitle: linkedChapter?.title ?? '',
+        exerciseId: targetExercise.id,
+        exerciseTitle: targetExercise.title,
+        date: input.date,
+        questionsCompleted: input.questionsCompleted,
+        accuracyPct: input.accuracyPct,
+        minutesSpent: input.minutesSpent,
+        notes: input.notes,
+      };
+      setLogs((prev) => [newLog, ...prev]);
+
+      // Keep any pre-existing manual daily progress record in sync so daily qs accumulate
+      setDailyRecords((prev) =>
+        prev.map((rec) => {
+          if (rec.date !== input.date) return rec;
+          const nextQs = rec.questionsSolved + input.questionsCompleted;
+          const nextMins = rec.minutesSpent + input.minutesSpent;
+          return {
+            ...rec,
+            questionsSolved: nextQs,
+            minutesSpent: nextMins,
+            goalMet: nextQs >= rec.goalTarget,
+            checkedIn: true,
+            updatedAt: new Date().toISOString(),
+          };
+        }),
+      );
+    },
+    [exercises, chapters],
+  );
+
   const handleConfirmDeleteChapter = useCallback(() => {
     if (!chapterToDelete) return;
     const idToDelete = chapterToDelete.id;
@@ -334,7 +453,24 @@ export default function App() {
   const handleSaveStudyLog = useCallback((log: StudyLog) => {
     setLogs((prev) => [log, ...prev]);
 
-    if (log.questionsCompleted > 0) {
+    if (log.questionsCompleted > 0 && log.exerciseId) {
+      setExercises((prev) =>
+        prev.map((ex) => {
+          if (ex.id !== log.exerciseId) return ex;
+          const nextCompleted = Math.min(ex.totalQuestions, ex.completedQuestions + log.questionsCompleted);
+          const nextMastery =
+            ex.masteryRating > 0
+              ? Math.round(ex.masteryRating * 0.65 + log.accuracyPct * 0.35)
+              : log.accuracyPct;
+          return {
+            ...ex,
+            completedQuestions: nextCompleted,
+            masteryRating: nextMastery,
+            status: deriveChapterStatus(nextCompleted, ex.totalQuestions),
+          };
+        }),
+      );
+    } else if (log.questionsCompleted > 0 && log.chapterId) {
       setChapters((prev) =>
         prev.map((ch) => {
           if (ch.id !== log.chapterId) return ch;
@@ -391,7 +527,7 @@ export default function App() {
   );
 
   const handleExportCsv = useCallback(() => {
-    const csv = buildCsvReport(profile, chapters, logs, metrics);
+    const csv = buildCsvReport(profile, chapters, logs, metrics, exercises);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -402,17 +538,13 @@ export default function App() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [profile, chapters, logs, metrics, todayIso]);
+  }, [profile, chapters, logs, metrics, exercises, todayIso]);
 
   const handleExportPdf = useCallback(() => {
-    exportProgressPdf(profile, chapters, logs, metrics);
-  }, [profile, chapters, logs, metrics]);
+    exportProgressPdf(profile, chapters, logs, metrics, exercises);
+  }, [profile, chapters, logs, metrics, exercises]);
 
   const activeNavTitle = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Overview';
-  const topChapters = useMemo(
-    () => [...chapters].sort((a, b) => a.order - b.order).slice(0, 5),
-    [chapters],
-  );
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-100">
@@ -563,7 +695,7 @@ export default function App() {
               )}
             </button>
 
-            {chapters.length > 0 && (
+            {(exercises.length > 0 || chapters.length > 0) && (
               <button
                 type="button"
                 onClick={() => {
@@ -600,7 +732,7 @@ export default function App() {
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                           {profile.courseTitle} <span aria-hidden="true">·</span>{' '}
-                          {metrics.totalChapters} Chapters <span aria-hidden="true">·</span>{' '}
+                          {metrics.totalExercises} Exercises <span aria-hidden="true">·</span>{' '}
                           Target <span className="font-mono">{profile.targetCompletionDate}</span>
                         </p>
                       </div>
@@ -616,7 +748,7 @@ export default function App() {
                         Edit Course
                       </button>
 
-                      {chapters.length > 0 && (
+                      {(exercises.length > 0 || chapters.length > 0 || logs.length > 0) && (
                         <>
                           <button
                             type="button"
@@ -640,321 +772,153 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          setEditingChapter(null);
-                          setChapterModalOpen(true);
+                          setEditingExercise(null);
+                          setExerciseModalOpen(true);
                         }}
                         className="pro-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:opacity-90 whitespace-nowrap"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                        Add Chapter
+                        Add Exercise
                       </button>
                     </div>
                   </div>
 
-              {/* Daily Motivation Quote */}
-              <ScrollReveal variant="up" delayMs={30}>
-                <QuoteBanner
-                  quote={activeQuote}
-                  currentTopic={currentTopic}
-                  syllabusPct={metrics.syllabusPct}
-                  onCycleLocalQuote={() => {
-                    setCustomQuote(null);
-                    setQuoteOffset((prev) => prev + 1);
-                  }}
-                  onApplyCustomQuote={(q) => setCustomQuote(q)}
-                />
-              </ScrollReveal>
-
-              {/* Total Academic Efficiency Progress Bar */}
-              <ScrollReveal variant="up" delayMs={60}>
-                <EfficiencyBar
-                  metrics={metrics}
-                  dailyGoal={profile.dailyQuestionGoal}
-                  onUpdateGoal={handleUpdateDailyGoal}
-                />
-              </ScrollReveal>
-
-              {/* Daily Streak System & Store Daily Progress */}
-              <ScrollReveal variant="up" delayMs={40}>
-                <DailyStreakCard
-                  streak={streakSummary}
-                  dailyGoal={profile.dailyQuestionGoal}
-                  todayIso={todayIso}
-                  dailyRecords={dailyRecords}
-                  onSaveDailyProgress={handleSaveDailyProgress}
-                />
-              </ScrollReveal>
-
-              {/* 4-Column KPI Summary Strip */}
-              <ScrollReveal variant="up" delayMs={50}>
-                <section
-                  aria-label="Course Key Metrics"
-                  className="pro-card grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden"
-                >
-                  <div className="p-5 border-b border-r lg:border-b-0 border-slate-200/80 dark:border-slate-800/80">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Syllabus Done</div>
-                    <div
-                      data-testid="syllabus-pct"
-                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                    >
-                      {metrics.syllabusPct.toFixed(1)}%
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {metrics.completedChapters} of {metrics.totalChapters} chapters complete
-                    </div>
-                  </div>
-
-                  <div className="p-5 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Questions Completed</div>
-                    <div
-                      data-testid="questions-ratio"
-                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                    >
-                      {metrics.completedQuestions} / {metrics.totalQuestions}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {metrics.remainingQuestions} questions remaining
-                    </div>
-                  </div>
-
-                  <div className="p-5 border-r border-slate-200/80 dark:border-slate-800/80">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Weighted Mastery</div>
-                    <div
-                      data-testid="weighted-mastery"
-                      className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
-                    >
-                      {metrics.weightedMasteryPct.toFixed(1)}%
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Session accuracy avg {metrics.avgAccuracyPct.toFixed(1)}%
-                    </div>
-                  </div>
-
-                  <div className="p-5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Study Streak &amp; Time</div>
-                    <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1">
-                      {metrics.currentStreakDays}d · {roundToOneDecimal(metrics.totalStudyMinutes / 60)}h
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {metrics.avgQuestionsPerActiveDay} questions / active day
-                    </div>
-                  </div>
-                </section>
-              </ScrollReveal>
-
-              {/* Adaptive Body: Clean Onboarding Empty State vs Full Analytics & Table */}
-              {chapters.length === 0 ? (
-                <ScrollReveal variant="up" delayMs={60}>
-                  <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-8 sm:p-10 text-center">
-                    <div className="max-w-md mx-auto space-y-4">
-                      <div className="flex justify-center">
-                        <MathTrackLogo size={44} />
-                      </div>
-                      <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                        Start tracking your mathematics progress
-                      </h3>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Your syllabus is currently empty. Add your chapters and question counts to calculate completion percentages, academic efficiency, and study trends.
-                      </p>
-                      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingChapter(null);
-                            setChapterModalOpen(true);
-                          }}
-                          className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs whitespace-nowrap"
-                        >
-                          <Plus className="w-4 h-4" aria-hidden="true" />
-                          Add First Chapter
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCourseSettingsOpen(true)}
-                          className="pro-btn inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
-                        >
-                          <Settings className="w-4 h-4" aria-hidden="true" />
-                          Course Settings
-                        </button>
-                      </div>
-                    </div>
-                  </section>
-                </ScrollReveal>
-              ) : (
-                <>
-                  {/* Graphical Progress & Trend Charts */}
-                  <ScrollReveal variant="up" delayMs={50}>
-                    <TrendCharts
-                      points={trendPoints}
-                      chapters={chapters}
-                      timeframe={timeframe}
-                      onTimeframeChange={setTimeframe}
+                  {/* Daily Motivation Quote */}
+                  <ScrollReveal variant="up" delayMs={30}>
+                    <QuoteBanner
+                      quote={activeQuote}
+                      currentTopic={currentTopic}
+                      syllabusPct={metrics.syllabusPct}
+                      onCycleLocalQuote={() => {
+                        setCustomQuote(null);
+                        setQuoteOffset((prev) => prev + 1);
+                      }}
+                      onApplyCustomQuote={(q) => setCustomQuote(q)}
                     />
                   </ScrollReveal>
 
-                  {/* Tabular Overview Snapshot */}
-                  <ScrollReveal variant="up" delayMs={60}>
-                    <section className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl overflow-hidden">
-                    <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-4">
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                          Active Syllabus Table
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Quick question steppers update syllabus % and trend telemetry in real time
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('syllabus')}
-                        className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
-                      >
-                        Manage All Chapters
-                      </button>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200/80 dark:border-slate-800/80 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-900/50">
-                            <th className="py-2.5 px-4">Chapter</th>
-                            <th className="py-2.5 px-4">Topic</th>
-                            <th className="py-2.5 px-4 text-right">Completed</th>
-                            <th className="py-2.5 px-4 text-right">Done %</th>
-                            <th className="py-2.5 px-4 text-right">Mastery</th>
-                            <th className="py-2.5 px-4 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
-                          {topChapters.map((ch) => {
-                            const pct =
-                              ch.totalQuestions > 0
-                                ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
-                                : 0;
-                            return (
-                              <tr key={ch.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                                <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100 max-w-[260px] truncate">
-                                  {ch.title}
-                                </td>
-                                <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                                  {ch.topic}
-                                </td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                  {ch.completedQuestions} / {ch.totalQuestions}
-                                </td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                  {pct.toFixed(1)}%
-                                </td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                                  {ch.masteryRating}%
-                                </td>
-                                <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStepQuestions(ch.id, -1)}
-                                      disabled={ch.completedQuestions <= 0}
-                                      aria-label={`Decrease completed questions for ${ch.title}`}
-                                      className="pro-btn p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
-                                    >
-                                      <Minus className="w-3 h-3" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStepQuestions(ch.id, 1)}
-                                      disabled={ch.completedQuestions >= ch.totalQuestions}
-                                      aria-label={`Increase completed questions for ${ch.title}`}
-                                      className="pro-btn px-2 py-1 text-xs font-medium rounded border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-40"
-                                    >
-                                      +1
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingChapter(ch);
-                                        setChapterModalOpen(true);
-                                      }}
-                                      aria-label={`Edit ${ch.title}`}
-                                      className="pro-btn p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                    >
-                                      <Pencil className="w-3 h-3" aria-hidden="true" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setChapterToDelete(ch)}
-                                      aria-label={`Delete ${ch.title}`}
-                                      className="pro-btn p-1 rounded border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                    >
-                                      <Trash2 className="w-3 h-3" aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
+                  {/* Overall Streak & Condensed Compiled Stats */}
+                  <ScrollReveal variant="up" delayMs={50}>
+                    <CondensedStatsAndStreak
+                      metrics={metrics}
+                      streak={streakSummary}
+                      dailyGoal={profile.dailyQuestionGoal}
+                      todayIso={todayIso}
+                      dailyRecords={dailyRecords}
+                      onUpdateGoal={handleUpdateDailyGoal}
+                      onSaveDailyProgress={handleSaveDailyProgress}
+                    />
                   </ScrollReveal>
-                </>
+
+                  {/* Clickable Exercise Banners */}
+                  <ExerciseBanners
+                    exercises={exercises}
+                    chapters={chapters}
+                    onAddExercise={() => {
+                      setEditingExercise(null);
+                      setExerciseModalOpen(true);
+                    }}
+                    onEditExercise={(ex) => {
+                      setEditingExercise(ex);
+                      setExerciseModalOpen(true);
+                    }}
+                    onSelectExercise={(ex) => setSelectedExerciseId(ex.id)}
+                  />
+                </div>
               )}
-            </div>
-          )}
 
-          {activeTab === 'syllabus' && (
-            <SyllabusView
-              chapters={chapters}
-              onAddChapter={() => {
-                setEditingChapter(null);
-                setChapterModalOpen(true);
-              }}
-              onEditChapter={(ch) => {
-                setEditingChapter(ch);
-                setChapterModalOpen(true);
-              }}
-              onRequestDeleteChapter={(ch) => setChapterToDelete(ch)}
-              onStepQuestions={handleStepQuestions}
-              onQuickLogSession={(chId) => {
-                setLogDefaultChapterId(chId);
-                setLogModalOpen(true);
-              }}
-            />
-          )}
+              {activeTab === 'syllabus' && (
+                <SyllabusView
+                  chapters={chapters}
+                  onAddChapter={() => {
+                    setEditingChapter(null);
+                    setChapterModalOpen(true);
+                  }}
+                  onEditChapter={(ch) => {
+                    setEditingChapter(ch);
+                    setChapterModalOpen(true);
+                  }}
+                  onRequestDeleteChapter={(ch) => setChapterToDelete(ch)}
+                  onStepQuestions={handleStepQuestions}
+                  onQuickLogSession={(chId) => {
+                    setLogDefaultChapterId(chId);
+                    setLogModalOpen(true);
+                  }}
+                />
+              )}
 
-          {activeTab === 'analytics' && (
-            <AnalyticsView
-              profile={profile}
-              chapters={chapters}
-              logs={logs}
-              metrics={metrics}
-              trendPoints={trendPoints}
-              timeframe={timeframe}
-              onTimeframeChange={setTimeframe}
-              onExportCsv={handleExportCsv}
-              onExportPdf={handleExportPdf}
-              onOpenLogModal={() => {
-                setLogDefaultChapterId(undefined);
-                setLogModalOpen(true);
-              }}
-              onDeleteLog={handleDeleteLog}
-            />
-          )}
+              {activeTab === 'analytics' && (
+                <AnalyticsView
+                  profile={profile}
+                  chapters={chapters}
+                  exercises={exercises}
+                  logs={logs}
+                  metrics={metrics}
+                  trendPoints={trendPoints}
+                  timeframe={timeframe}
+                  onTimeframeChange={setTimeframe}
+                  onExportCsv={handleExportCsv}
+                  onExportPdf={handleExportPdf}
+                  onOpenLogModal={() => {
+                    setLogDefaultChapterId(undefined);
+                    setLogModalOpen(true);
+                  }}
+                  onDeleteLog={handleDeleteLog}
+                />
+              )}
 
-          {activeTab === 'flashcards' && (
-            <FlashcardsView
-              flashcards={flashcards}
-              chapters={chapters}
-              onSaveFlashcard={handleSaveFlashcard}
-              onDeleteFlashcard={handleDeleteFlashcard}
-              onUpdateFlashcardStatus={handleUpdateFlashcardStatus}
-            />
-          )}
+              {activeTab === 'flashcards' && (
+                <FlashcardsView
+                  flashcards={flashcards}
+                  chapters={chapters}
+                  onSaveFlashcard={handleSaveFlashcard}
+                  onDeleteFlashcard={handleDeleteFlashcard}
+                  onUpdateFlashcardStatus={handleUpdateFlashcardStatus}
+                />
+              )}
           </div>
         </main>
       </div>
 
       {/* Modals */}
+      <ExerciseModal
+        open={exerciseModalOpen}
+        initialExercise={editingExercise}
+        chapters={chapters}
+        nextOrder={exercises.length}
+        onSave={handleSaveExercise}
+        onClose={() => {
+          setExerciseModalOpen(false);
+          setEditingExercise(null);
+        }}
+      />
+
+      <ExerciseDetailModal
+        open={Boolean(selectedExercise)}
+        exercise={selectedExercise}
+        chapters={chapters}
+        logs={logs}
+        todayIso={todayIso}
+        onAddDailyQuestions={handleAddDailyExerciseQuestions}
+        onEditExercise={(ex) => {
+          setEditingExercise(ex);
+          setExerciseModalOpen(true);
+        }}
+        onRequestDeleteExercise={(ex) => setExerciseToDelete(ex)}
+        onDeleteLog={handleDeleteLog}
+        onClose={() => setSelectedExerciseId(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(exerciseToDelete)}
+        title="Delete exercise?"
+        description={`Are you sure you want to remove "${exerciseToDelete?.title ?? ''}"? Compiled totals will recalculate immediately.`}
+        confirmLabel="Delete Exercise"
+        tone="danger"
+        onConfirm={handleConfirmDeleteExercise}
+        onCancel={() => setExerciseToDelete(null)}
+      />
+
       <ChapterModal
         open={chapterModalOpen}
         initialChapter={editingChapter}
@@ -969,6 +933,7 @@ export default function App() {
       <StudyLogModal
         open={logModalOpen}
         chapters={chapters}
+        exercises={exercises}
         defaultChapterId={logDefaultChapterId}
         onSave={handleSaveStudyLog}
         onClose={() => setLogModalOpen(false)}
@@ -987,7 +952,7 @@ export default function App() {
       <CourseSettingsModal
         open={courseSettingsOpen}
         profile={profile}
-        hasData={chapters.length > 0 || logs.length > 0 || dailyRecords.length > 0 || flashcards.length > 0}
+        hasData={exercises.length > 0 || chapters.length > 0 || logs.length > 0 || dailyRecords.length > 0 || flashcards.length > 0}
         onSave={handleSaveCourseSettings}
         onRequestClearAll={() => setClearAllConfirmOpen(true)}
         onClose={() => setCourseSettingsOpen(false)}
@@ -995,8 +960,8 @@ export default function App() {
 
       <ConfirmDialog
         open={clearAllConfirmOpen}
-        title="Clear all chapters and study logs?"
-        description="This will remove all chapters, question counts, study logs, daily progress records, and flashcards so you can start completely fresh."
+        title="Clear all exercises, chapters, and study logs?"
+        description="This will remove all exercises, chapters, question counts, study logs, daily progress records, and flashcards so you can start completely fresh."
         confirmLabel="Clear All Data"
         tone="danger"
         onConfirm={handleClearAllData}

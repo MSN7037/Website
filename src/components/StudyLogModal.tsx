@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import type { MathChapter, StudyLog } from '../types/math';
+import type { MathChapter, MathExercise, StudyLog } from '../types/math';
 import { validateStudyLogDraft } from '../utils/mathMetrics';
 
 interface StudyLogModalProps {
   open: boolean;
   chapters: MathChapter[];
+  exercises?: MathExercise[];
   defaultChapterId?: string;
+  defaultExerciseId?: string;
   onSave: (log: StudyLog) => void;
   onClose: () => void;
 }
@@ -14,11 +16,13 @@ interface StudyLogModalProps {
 export const StudyLogModal: React.FC<StudyLogModalProps> = ({
   open,
   chapters,
+  exercises = [],
   defaultChapterId,
+  defaultExerciseId,
   onSave,
   onClose,
 }) => {
-  const [chapterId, setChapterId] = useState('');
+  const [targetKey, setTargetKey] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [questionsCompleted, setQuestionsCompleted] = useState('5');
   const [accuracyPct, setAccuracyPct] = useState('88');
@@ -28,21 +32,33 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const firstValid =
-      defaultChapterId ||
-      chapters.find((c) => c.completedQuestions < c.totalQuestions)?.id ||
-      chapters[0]?.id ||
-      '';
-    setChapterId(firstValid);
+    let initialKey = '';
+    if (defaultExerciseId && exercises.some((ex) => ex.id === defaultExerciseId)) {
+      initialKey = `ex:${defaultExerciseId}`;
+    } else if (defaultChapterId && chapters.some((c) => c.id === defaultChapterId)) {
+      initialKey = `ch:${defaultChapterId}`;
+    } else if (exercises.length > 0) {
+      const nextEx =
+        exercises.find((ex) => ex.completedQuestions < ex.totalQuestions) ?? exercises[0];
+      initialKey = `ex:${nextEx.id}`;
+    } else if (chapters.length > 0) {
+      const nextCh =
+        chapters.find((c) => c.completedQuestions < c.totalQuestions) ?? chapters[0];
+      initialKey = `ch:${nextCh.id}`;
+    }
+
+    setTargetKey(initialKey);
     setDate(new Date().toISOString().slice(0, 10));
     setQuestionsCompleted('5');
     setAccuracyPct('88');
     setMinutesSpent('45');
     setNotes('');
     setError(null);
-  }, [open, chapters, defaultChapterId]);
+  }, [open, chapters, exercises, defaultChapterId, defaultExerciseId]);
 
   if (!open) return null;
+
+  const hasTargets = exercises.length > 0 || chapters.length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,8 +66,16 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
     const acc = Number.parseInt(accuracyPct, 10);
     const mins = Number.parseInt(minutesSpent, 10);
 
+    const isExercise = targetKey.startsWith('ex:');
+    const rawId = targetKey.replace(/^(ex|ch):/, '');
+    const selectedExercise = isExercise ? exercises.find((ex) => ex.id === rawId) : undefined;
+    const selectedChapter = isExercise
+      ? chapters.find((ch) => ch.id === selectedExercise?.chapterId)
+      : chapters.find((ch) => ch.id === rawId);
+
     const validationError = validateStudyLogDraft({
-      chapterId,
+      chapterId: selectedChapter?.id ?? '',
+      exerciseId: selectedExercise?.id,
       date,
       questionsCompleted: qs,
       accuracyPct: acc,
@@ -64,16 +88,17 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
       return;
     }
 
-    const chapter = chapters.find((c) => c.id === chapterId);
-    if (!chapter) {
-      setError('Selected chapter could not be found.');
+    if (!selectedExercise && !selectedChapter) {
+      setError('Selected exercise or chapter could not be found.');
       return;
     }
 
     onSave({
       id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-      chapterId,
-      chapterTitle: chapter.title,
+      chapterId: selectedChapter?.id ?? '',
+      chapterTitle: selectedChapter?.title ?? '',
+      exerciseId: selectedExercise?.id,
+      exerciseTitle: selectedExercise?.title,
       date,
       questionsCompleted: qs,
       accuracyPct: acc,
@@ -108,10 +133,10 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
           </button>
         </div>
 
-        {chapters.length === 0 ? (
+        {!hasTargets ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Add at least one chapter before logging a study session.
+              Add at least one exercise or chapter before logging a study session.
             </p>
             <div className="flex justify-end">
               <button
@@ -136,22 +161,35 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
 
             <div>
               <label
-                htmlFor="log-chapter"
+                htmlFor="log-target"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Chapter
+                Exercise / Chapter
               </label>
               <select
-                id="log-chapter"
-                value={chapterId}
-                onChange={(e) => setChapterId(e.target.value)}
+                id="log-target"
+                value={targetKey}
+                onChange={(e) => setTargetKey(e.target.value)}
                 className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                {chapters.map((ch) => (
-                  <option key={ch.id} value={ch.id}>
-                    {ch.title} ({ch.completedQuestions}/{ch.totalQuestions})
-                  </option>
-                ))}
+                {exercises.length > 0 && (
+                  <optgroup label="Exercises">
+                    {exercises.map((ex) => (
+                      <option key={ex.id} value={`ex:${ex.id}`}>
+                        {ex.title} ({ex.completedQuestions}/{ex.totalQuestions} qs)
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {chapters.length > 0 && (
+                  <optgroup label="Chapters">
+                    {chapters.map((ch) => (
+                      <option key={ch.id} value={`ch:${ch.id}`}>
+                        {ch.title} ({ch.completedQuestions}/{ch.totalQuestions} qs)
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
 
