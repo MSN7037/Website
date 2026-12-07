@@ -1,4 +1,5 @@
 import type {
+  ChapterAggregatedStats,
   ChapterStatus,
   CourseMetrics,
   CourseProfile,
@@ -356,6 +357,72 @@ export function computeExerciseStats(
   };
 }
 
+export function getChapterAggregatedStats(
+  chapter: MathChapter,
+  exercises: MathExercise[],
+): ChapterAggregatedStats {
+  const linkedExercises = exercises
+    .filter((ex) => ex.chapterId === chapter.id)
+    .sort((a, b) => a.order - b.order);
+
+  if (linkedExercises.length > 0) {
+    const totalExercises = linkedExercises.length;
+    const completedExercises = linkedExercises.filter(
+      (ex) => ex.totalQuestions > 0 && ex.completedQuestions >= ex.totalQuestions,
+    ).length;
+    const totalQuestions = linkedExercises.reduce(
+      (sum, ex) => sum + Math.max(0, ex.totalQuestions),
+      0,
+    );
+    const completedQuestions = linkedExercises.reduce(
+      (sum, ex) => sum + clamp(ex.completedQuestions, 0, Math.max(0, ex.totalQuestions)),
+      0,
+    );
+    const completionPct =
+      totalQuestions > 0 ? roundToOneDecimal((completedQuestions / totalQuestions) * 100) : 0;
+
+    const weightedMasterySum = linkedExercises.reduce((sum, ex) => {
+      const done = clamp(ex.completedQuestions, 0, Math.max(0, ex.totalQuestions));
+      return sum + done * clamp(ex.masteryRating, 0, 100);
+    }, 0);
+
+    const masteryRating =
+      completedQuestions > 0
+        ? Math.round(weightedMasterySum / completedQuestions)
+        : Math.round(
+            linkedExercises.reduce((sum, ex) => sum + clamp(ex.masteryRating, 0, 100), 0) /
+              linkedExercises.length,
+          );
+
+    return {
+      linkedExercises,
+      totalExercises,
+      completedExercises,
+      totalQuestions,
+      completedQuestions,
+      completionPct,
+      masteryRating,
+      status: deriveChapterStatus(completedQuestions, totalQuestions),
+    };
+  }
+
+  const totalQuestions = Math.max(0, chapter.totalQuestions);
+  const completedQuestions = clamp(chapter.completedQuestions, 0, totalQuestions);
+  const completionPct =
+    totalQuestions > 0 ? roundToOneDecimal((completedQuestions / totalQuestions) * 100) : 0;
+
+  return {
+    linkedExercises: [],
+    totalExercises: 0,
+    completedExercises: 0,
+    totalQuestions,
+    completedQuestions,
+    completionPct,
+    masteryRating: clamp(chapter.masteryRating, 0, 100),
+    status: deriveChapterStatus(completedQuestions, totalQuestions),
+  };
+}
+
 export function calculateCourseMetrics(
   chapters: MathChapter[],
   logs: StudyLog[],
@@ -365,12 +432,9 @@ export function calculateCourseMetrics(
   exercises: MathExercise[] = [],
 ): CourseMetrics {
   const totalChapters = chapters.length;
-  const completedChapters = chapters.filter(
-    (c) => c.totalQuestions > 0 && c.completedQuestions >= c.totalQuestions,
-  ).length;
-  const inProgressChapters = chapters.filter(
-    (c) => c.completedQuestions > 0 && c.completedQuestions < c.totalQuestions,
-  ).length;
+  const chapterStats = chapters.map((c) => getChapterAggregatedStats(c, exercises));
+  const completedChapters = chapterStats.filter((s) => s.status === 'completed').length;
+  const inProgressChapters = chapterStats.filter((s) => s.status === 'in_progress').length;
 
   const totalExercises = exercises.length;
   const completedExercises = exercises.filter(
@@ -800,23 +864,24 @@ export function buildCsvReport(
 
   lines.push('SECTION,Chapters');
   lines.push(
-    ['Order', 'Chapter Title', 'Topic', 'Completed Questions', 'Total Questions', 'Completion (%)', 'Mastery (%)', 'Status', 'Target Date', 'Notes']
+    ['Order', 'Chapter Title', 'Topic', 'Exercises', 'Completed Questions', 'Total Questions', 'Completion (%)', 'Mastery (%)', 'Status', 'Target Date', 'Notes']
       .map(escapeCsvCell)
       .join(','),
   );
 
   for (const ch of [...chapters].sort((a, b) => a.order - b.order)) {
-    const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
+    const chStats = getChapterAggregatedStats(ch, exercises);
     lines.push(
       [
         ch.order + 1,
         ch.title,
         ch.topic,
-        ch.completedQuestions,
-        ch.totalQuestions,
-        pct,
-        ch.masteryRating,
-        ch.status,
+        `${chStats.completedExercises} / ${chStats.totalExercises}`,
+        chStats.completedQuestions,
+        chStats.totalQuestions,
+        chStats.completionPct,
+        chStats.masteryRating,
+        chStats.status,
         ch.targetDate,
         ch.notes,
       ]

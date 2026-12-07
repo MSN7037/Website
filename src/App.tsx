@@ -198,6 +198,7 @@ export default function App() {
   const [exerciseToDelete, setExerciseToDelete] = useState<MathExercise | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [logDefaultChapterId, setLogDefaultChapterId] = useState<string | undefined>(undefined);
+  const [logDefaultExerciseId, setLogDefaultExerciseId] = useState<string | undefined>(undefined);
   const [chapterToDelete, setChapterToDelete] = useState<MathChapter | null>(null);
   const [courseSettingsOpen, setCourseSettingsOpen] = useState(false);
   const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
@@ -315,17 +316,88 @@ export default function App() {
     });
   }, []);
 
-  const handleSaveChapter = useCallback((chapter: MathChapter, isNew: boolean) => {
-    setChapters((prev) => {
-      if (isNew) {
-        return [...prev, chapter];
+  const handleSaveChapter = useCallback(
+    (
+      chapter: MathChapter,
+      isNew: boolean,
+      selectedExerciseIds: string[],
+      newExercises: MathExercise[],
+    ) => {
+      setChapters((prev) => {
+        if (isNew) {
+          return [...prev, chapter];
+        }
+        return prev.map((c) => (c.id === chapter.id ? chapter : c));
+      });
+
+      const selectedSet = new Set(selectedExerciseIds);
+      setExercises((prev) => {
+        const updated = prev.map((ex) => {
+          if (selectedSet.has(ex.id)) {
+            return { ...ex, chapterId: chapter.id };
+          }
+          if (ex.chapterId === chapter.id) {
+            return { ...ex, chapterId: undefined };
+          }
+          return ex;
+        });
+        return newExercises.length > 0 ? [...updated, ...newExercises] : updated;
+      });
+
+      if (!isNew) {
+        setLogs((prev) =>
+          prev.map((l) => (l.chapterId === chapter.id ? { ...l, chapterTitle: chapter.title } : l)),
+        );
       }
-      return prev.map((c) => (c.id === chapter.id ? chapter : c));
-    });
-  }, []);
+    },
+    [],
+  );
 
   const handleStepQuestions = useCallback(
     (chapterId: string, delta: number) => {
+      const linked = exercises
+        .filter((ex) => ex.chapterId === chapterId)
+        .sort((a, b) => a.order - b.order);
+
+      if (linked.length > 0) {
+        const targetChapter = chapters.find((ch) => ch.id === chapterId);
+        const targetEx =
+          delta > 0
+            ? linked.find((ex) => ex.completedQuestions < ex.totalQuestions)
+            : [...linked].reverse().find((ex) => ex.completedQuestions > 0);
+
+        if (!targetEx) return;
+
+        setExercises((prev) =>
+          prev.map((ex) => {
+            if (ex.id !== targetEx.id) return ex;
+            const nextCompleted = Math.max(0, Math.min(ex.totalQuestions, ex.completedQuestions + delta));
+            return {
+              ...ex,
+              completedQuestions: nextCompleted,
+              status: deriveChapterStatus(nextCompleted, ex.totalQuestions),
+            };
+          }),
+        );
+
+        if (delta > 0) {
+          const quickLog: StudyLog = {
+            id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            chapterId,
+            chapterTitle: targetChapter?.title ?? '',
+            exerciseId: targetEx.id,
+            exerciseTitle: targetEx.title,
+            date: todayIso,
+            questionsCompleted: delta,
+            accuracyPct: targetEx.masteryRating > 0 ? targetEx.masteryRating : 85,
+            minutesSpent: 15,
+            notes: 'Quick question check-off',
+          };
+          setLogs((prev) => [quickLog, ...prev]);
+        }
+        return;
+      }
+
       let updatedChapter: MathChapter | null = null;
       setChapters((prev) =>
         prev.map((ch) => {
@@ -356,7 +428,7 @@ export default function App() {
         setLogs((prev) => [quickLog, ...prev]);
       }
     },
-    [todayIso],
+    [exercises, chapters, todayIso],
   );
 
   const handleSaveExercise = useCallback((exercise: MathExercise, isNew: boolean) => {
@@ -447,6 +519,9 @@ export default function App() {
     if (!chapterToDelete) return;
     const idToDelete = chapterToDelete.id;
     setChapters((prev) => prev.filter((c) => c.id !== idToDelete));
+    setExercises((prev) =>
+      prev.map((ex) => (ex.chapterId === idToDelete ? { ...ex, chapterId: undefined } : ex)),
+    );
     setChapterToDelete(null);
   }, [chapterToDelete]);
 
@@ -700,6 +775,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setLogDefaultChapterId(undefined);
+                  setLogDefaultExerciseId(undefined);
                   setLogModalOpen(true);
                 }}
                 className="pro-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs whitespace-nowrap shrink-0"
@@ -830,6 +906,7 @@ export default function App() {
               {activeTab === 'syllabus' && (
                 <SyllabusView
                   chapters={chapters}
+                  exercises={exercises}
                   onAddChapter={() => {
                     setEditingChapter(null);
                     setChapterModalOpen(true);
@@ -841,7 +918,12 @@ export default function App() {
                   onRequestDeleteChapter={(ch) => setChapterToDelete(ch)}
                   onStepQuestions={handleStepQuestions}
                   onQuickLogSession={(chId) => {
+                    const firstIncomplete =
+                      exercises.find(
+                        (ex) => ex.chapterId === chId && ex.completedQuestions < ex.totalQuestions,
+                      ) ?? exercises.find((ex) => ex.chapterId === chId);
                     setLogDefaultChapterId(chId);
+                    setLogDefaultExerciseId(firstIncomplete?.id);
                     setLogModalOpen(true);
                   }}
                 />
@@ -861,6 +943,7 @@ export default function App() {
                   onExportPdf={handleExportPdf}
                   onOpenLogModal={() => {
                     setLogDefaultChapterId(undefined);
+                    setLogDefaultExerciseId(undefined);
                     setLogModalOpen(true);
                   }}
                   onDeleteLog={handleDeleteLog}
@@ -922,6 +1005,8 @@ export default function App() {
       <ChapterModal
         open={chapterModalOpen}
         initialChapter={editingChapter}
+        chapters={chapters}
+        exercises={exercises}
         nextOrder={chapters.length}
         onSave={handleSaveChapter}
         onClose={() => {
@@ -935,6 +1020,7 @@ export default function App() {
         chapters={chapters}
         exercises={exercises}
         defaultChapterId={logDefaultChapterId}
+        defaultExerciseId={logDefaultExerciseId}
         onSave={handleSaveStudyLog}
         onClose={() => setLogModalOpen(false)}
       />

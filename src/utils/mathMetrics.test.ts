@@ -8,6 +8,7 @@ import {
   computeStreakSummary,
   deriveChapterStatus,
   escapeCsvCell,
+  getChapterAggregatedStats,
   getDailyMathQuote,
   validateChapterDraft,
   validateDailyProgressDraft,
@@ -451,4 +452,57 @@ test('computeExerciseStats and calculateCourseMetrics track per-exercise stats w
   assert.equal(trend[1].questionsSolved, 4);
   assert.equal(trend[1].cumulativeQuestions, 20);
   assert.equal(trend[1].cumulativePct, 66.7);
+});
+
+test('getChapterAggregatedStats synchronizes chapter exercises count, qs, mastery, and status with linked exercises', () => {
+  const ch: MathChapter = {
+    id: 'ch_sync',
+    order: 0,
+    title: 'Chapter 1: Limits',
+    topic: 'Calculus',
+    totalQuestions: 0,
+    completedQuestions: 0,
+    masteryRating: 0,
+    status: 'not_started',
+    targetDate: '2026-12-20',
+    notes: '',
+  };
+
+  const linkedExercises: MathExercise[] = [
+    {
+      id: 'ex_a',
+      order: 0,
+      title: 'Exercise 1.1',
+      topic: 'Calculus',
+      chapterId: 'ch_sync',
+      totalQuestions: 10,
+      completedQuestions: 10,
+      masteryRating: 90,
+      status: 'completed',
+      targetDate: '2026-12-10',
+      notes: '',
+    },
+    {
+      id: 'ex_b',
+      order: 1,
+      title: 'Exercise 1.2',
+      topic: 'Calculus',
+      chapterId: 'ch_sync',
+      totalQuestions: 30,
+      completedQuestions: 10,
+      masteryRating: 70,
+      status: 'in_progress',
+      targetDate: '2026-12-12',
+      notes: '',
+    },
+  ];
+
+  const stats = getChapterAggregatedStats(ch, linkedExercises);
+  assert.equal(stats.totalExercises, 2);
+  assert.equal(stats.completedExercises, 1);
+  assert.equal(stats.totalQuestions, 40);
+  assert.equal(stats.completedQuestions, 20);
+  assert.equal(stats.completionPct, 50);
+  assert.equal(stats.masteryRating, 80);
+  assert.equal(stats.status, 'in_progress');
 });

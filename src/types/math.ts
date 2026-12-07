@@ -45,6 +45,17 @@ export interface ExerciseStats {
   avgAccuracyPct: number;
 }
 
+export interface ChapterAggregatedStats {
+  linkedExercises: MathExercise[];
+  totalExercises: number;
+  completedExercises: number;
+  totalQuestions: number;
+  completedQuestions: number;
+  completionPct: number;
+  masteryRating: number;
+  status: ChapterStatus;
+}
+
 export interface StudyLog {
   id: string;
   chapterId: string;

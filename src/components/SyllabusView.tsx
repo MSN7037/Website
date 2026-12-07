@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Edit3, Minus, Plus, Search, Trash2 } from 'lucide-react';
-import type { ChapterStatus, MathChapter } from '../types/math';
-import { roundToOneDecimal } from '../utils/mathMetrics';
+import type { ChapterStatus, MathChapter, MathExercise } from '../types/math';
+import { getChapterAggregatedStats } from '../utils/mathMetrics';
 import { ScrollReveal } from './ScrollReveal';
 
 interface SyllabusViewProps {
   chapters: MathChapter[];
+  exercises: MathExercise[];
   onAddChapter: () => void;
   onEditChapter: (chapter: MathChapter) => void;
   onRequestDeleteChapter: (chapter: MathChapter) => void;
@@ -27,6 +28,7 @@ const STATUS_CLASS: Record<ChapterStatus, string> = {
 
 export const SyllabusView: React.FC<SyllabusViewProps> = ({
   chapters,
+  exercises,
   onAddChapter,
   onEditChapter,
   onRequestDeleteChapter,
@@ -37,18 +39,32 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | ChapterStatus>('all');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
+  const chaptersWithStats = useMemo(
+    () =>
+      [...chapters]
+        .sort((a, b) => a.order - b.order)
+        .map((ch) => ({
+          chapter: ch,
+          stats: getChapterAggregatedStats(ch, exercises),
+        })),
+    [chapters, exercises],
+  );
+
   const filteredChapters = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return [...chapters]
-      .sort((a, b) => a.order - b.order)
-      .filter((ch) => {
-        if (statusFilter !== 'all' && ch.status !== statusFilter) return false;
-        if (q && !ch.title.toLowerCase().includes(q) && !ch.topic.toLowerCase().includes(q)) {
-          return false;
-        }
-        return true;
-      });
-  }, [chapters, search, statusFilter]);
+    return chaptersWithStats.filter(({ chapter: ch, stats }) => {
+      if (statusFilter !== 'all' && stats.status !== statusFilter) return false;
+      if (q) {
+        const matchesChapter =
+          ch.title.toLowerCase().includes(q) || ch.topic.toLowerCase().includes(q);
+        const matchesExercise = stats.linkedExercises.some((ex) =>
+          ex.title.toLowerCase().includes(q),
+        );
+        if (!matchesChapter && !matchesExercise) return false;
+      }
+      return true;
+    });
+  }, [chaptersWithStats, search, statusFilter]);
 
   return (
     <div className="space-y-5">
@@ -153,7 +169,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             No mathematics chapters yet
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Add your course chapters and total questions per chapter to calculate syllabus completion, academic efficiency, and study trends.
+            Add your course chapters and link exercises from your home tab to track synchronized completion, mastery, and study trends.
           </p>
           <button
             type="button"
@@ -180,7 +196,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                   <th className="py-3 px-4">Chapter</th>
                   <th className="py-3 px-4">Topic</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Questions</th>
+                  <th className="py-3 px-4 text-right">Exercises</th>
                   <th className="py-3 px-4 text-right">Syllabus %</th>
                   <th className="py-3 px-4 text-right">Mastery</th>
                   <th className="py-3 px-4 text-right">Target Date</th>
@@ -188,11 +204,8 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                {filteredChapters.map((ch) => {
-                  const pct =
-                    ch.totalQuestions > 0
-                      ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
-                      : 0;
+                {filteredChapters.map(({ chapter: ch, stats }) => {
+                  const pct = stats.completionPct;
                   return (
                     <tr
                       key={ch.id}
@@ -202,48 +215,61 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                         <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
                           {ch.title}
                         </div>
-                        {ch.notes && (
+                        {stats.linkedExercises.length > 0 ? (
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {stats.linkedExercises.map((ex) => ex.title).join(' · ')}
+                          </div>
+                        ) : ch.notes ? (
                           <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                             {ch.notes}
                           </div>
-                        )}
+                        ) : null}
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {ch.topic}
                       </td>
-                      <td className={`py-2.5 px-4 text-xs font-medium whitespace-nowrap ${STATUS_CLASS[ch.status]}`}>
-                        {STATUS_LABEL[ch.status]}
+                      <td className={`py-2.5 px-4 text-xs font-medium whitespace-nowrap ${STATUS_CLASS[stats.status]}`}>
+                        {STATUS_LABEL[stats.status]}
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onStepQuestions(ch.id, -1)}
-                            disabled={ch.completedQuestions <= 0}
-                            aria-label={`Decrease completed questions for ${ch.title}`}
-                            className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
-                          >
-                            <Minus className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                          <span className="font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-slate-100 min-w-[54px] text-center">
-                            {ch.completedQuestions} / {ch.totalQuestions}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onStepQuestions(ch.id, 1)}
-                            disabled={ch.completedQuestions >= ch.totalQuestions}
-                            aria-label={`Increase completed questions for ${ch.title}`}
-                            className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
-                          >
-                            <Plus className="w-3 h-3" aria-hidden="true" />
-                          </button>
+                        <div className="inline-flex flex-col items-end gap-0.5">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onStepQuestions(ch.id, -1)}
+                              disabled={stats.completedQuestions <= 0}
+                              aria-label={`Decrease completed questions for ${ch.title}`}
+                              className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                            >
+                              <Minus className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                            <span className="font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-slate-100 min-w-[64px] text-center">
+                              {stats.totalExercises > 0
+                                ? `${stats.completedExercises}/${stats.totalExercises} ex`
+                                : `${stats.completedQuestions}/${stats.totalQuestions} qs`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onStepQuestions(ch.id, 1)}
+                              disabled={stats.completedQuestions >= stats.totalQuestions}
+                              aria-label={`Increase completed questions for ${ch.title}`}
+                              className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                            >
+                              <Plus className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                          {stats.totalExercises > 0 && (
+                            <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {stats.completedQuestions}/{stats.totalQuestions} qs
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {pct.toFixed(1)}%
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {ch.masteryRating}%
+                        {stats.masteryRating}%
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {ch.targetDate}
@@ -285,22 +311,19 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
         </ScrollReveal>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredChapters.map((ch, idx) => {
-            const pct =
-              ch.totalQuestions > 0
-                ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
-                : 0;
+          {filteredChapters.map(({ chapter: ch, stats }, idx) => {
+            const pct = stats.completionPct;
             return (
               <ScrollReveal key={ch.id} variant="up" delayMs={(idx % 3) * 60}>
               <article
                 className="pro-card bg-white dark:bg-[#101726] border border-slate-200/90 dark:border-slate-800/90 rounded-xl p-5 flex flex-col justify-between gap-4 h-full"
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span>
                       {ch.topic} <span aria-hidden="true">·</span>{' '}
-                      <span className={`font-medium ${STATUS_CLASS[ch.status]}`}>
-                        {STATUS_LABEL[ch.status]}
+                      <span className={`font-medium ${STATUS_CLASS[stats.status]}`}>
+                        {STATUS_LABEL[stats.status]}
                       </span>
                     </span>
                     <span className="font-mono tabular-nums">{ch.targetDate}</span>
@@ -308,6 +331,23 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                   <h4 className="text-base font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                     {ch.title}
                   </h4>
+
+                  {stats.linkedExercises.length > 0 && (
+                    <div className="pt-1 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+                      {stats.linkedExercises.map((ex) => (
+                        <div
+                          key={ex.id}
+                          className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400"
+                        >
+                          <span className="truncate">{ex.title}</span>
+                          <span className="font-mono tabular-nums shrink-0">
+                            {ex.completedQuestions}/{ex.totalQuestions} qs
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {ch.notes && (
                     <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
                       {ch.notes}
@@ -317,12 +357,15 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
 
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-slate-500 dark:text-slate-400">
-                        Progress <span aria-hidden="true">·</span> Mastery {ch.masteryRating}%
+                        {stats.totalExercises > 0
+                          ? `${stats.completedExercises}/${stats.totalExercises} ex`
+                          : 'Progress'}{' '}
+                        <span aria-hidden="true">·</span> Mastery {stats.masteryRating}%
                       </span>
                       <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
-                        {ch.completedQuestions}/{ch.totalQuestions} ({pct.toFixed(1)}%)
+                        {stats.completedQuestions}/{stats.totalQuestions} qs ({pct.toFixed(1)}%)
                       </span>
                     </div>
                     <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -342,7 +385,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onStepQuestions(ch.id, -1)}
-                        disabled={ch.completedQuestions <= 0}
+                        disabled={stats.completedQuestions <= 0}
                         aria-label={`Decrease completed questions for ${ch.title}`}
                         className="pro-btn px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
                       >
@@ -351,15 +394,22 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onStepQuestions(ch.id, 1)}
-                        disabled={ch.completedQuestions >= ch.totalQuestions}
+                        disabled={stats.completedQuestions >= stats.totalQuestions}
                         aria-label={`Increase completed questions for ${ch.title}`}
                         className="pro-btn px-2.5 py-1 text-xs font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-40"
                       >
-                        +1 Question
+                        +1 qs
                       </button>
                     </div>
 
                     <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onQuickLogSession(ch.id)}
+                        className="px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded transition-colors"
+                      >
+                        Log
+                      </button>
                       <button
                         type="button"
                         onClick={() => onEditChapter(ch)}

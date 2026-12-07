@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { CourseMetrics, CourseProfile, MathChapter, MathExercise, StudyLog } from '../types/math';
-import { roundToOneDecimal } from './mathMetrics';
+import { getChapterAggregatedStats, roundToOneDecimal } from './mathMetrics';
 
 export function exportProgressPdf(
   profile: CourseProfile,
@@ -82,17 +82,18 @@ export function exportProgressPdf(
 
     autoTable(doc, {
       startY: currentY + 34,
-      head: [['Chapter', 'Topic', 'Questions', 'Done %', 'Mastery', 'Target Date']],
+      head: [['Chapter', 'Topic', 'Exercises', 'Questions', 'Done %', 'Mastery', 'Target Date']],
       body: [...chapters]
         .sort((a, b) => a.order - b.order)
         .map((ch) => {
-          const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
+          const chStats = getChapterAggregatedStats(ch, exercises);
           return [
             ch.title,
             ch.topic,
-            `${ch.completedQuestions} / ${ch.totalQuestions}`,
-            `${pct}%`,
-            `${ch.masteryRating}%`,
+            `${chStats.completedExercises} / ${chStats.totalExercises}`,
+            `${chStats.completedQuestions} / ${chStats.totalQuestions} qs`,
+            `${chStats.completionPct}%`,
+            `${chStats.masteryRating}%`,
             ch.targetDate,
           ];
         }),
