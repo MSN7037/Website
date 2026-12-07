@@ -20,7 +20,7 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
 }) => {
   const [chapterId, setChapterId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [exercisesCompleted, setExercisesCompleted] = useState('5');
+  const [questionsCompleted, setQuestionsCompleted] = useState('5');
   const [accuracyPct, setAccuracyPct] = useState('88');
   const [minutesSpent, setMinutesSpent] = useState('45');
   const [notes, setNotes] = useState('');
@@ -30,12 +30,12 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
     if (!open) return;
     const firstValid =
       defaultChapterId ||
-      chapters.find((c) => c.completedExercises < c.totalExercises)?.id ||
+      chapters.find((c) => c.completedQuestions < c.totalQuestions)?.id ||
       chapters[0]?.id ||
       '';
     setChapterId(firstValid);
     setDate(new Date().toISOString().slice(0, 10));
-    setExercisesCompleted('5');
+    setQuestionsCompleted('5');
     setAccuracyPct('88');
     setMinutesSpent('45');
     setNotes('');
@@ -46,14 +46,14 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const ex = Number.parseInt(exercisesCompleted, 10);
+    const qs = Number.parseInt(questionsCompleted, 10);
     const acc = Number.parseInt(accuracyPct, 10);
     const mins = Number.parseInt(minutesSpent, 10);
 
     const validationError = validateStudyLogDraft({
       chapterId,
       date,
-      exercisesCompleted: ex,
+      questionsCompleted: qs,
       accuracyPct: acc,
       minutesSpent: mins,
       notes,
@@ -75,7 +75,7 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
       chapterId,
       chapterTitle: chapter.title,
       date,
-      exercisesCompleted: ex,
+      questionsCompleted: qs,
       accuracyPct: acc,
       minutesSpent: mins,
       notes: notes.trim(),
@@ -149,7 +149,7 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
               >
                 {chapters.map((ch) => (
                   <option key={ch.id} value={ch.id}>
-                    {ch.title} ({ch.completedExercises}/{ch.totalExercises})
+                    {ch.title} ({ch.completedQuestions}/{ch.totalQuestions})
                   </option>
                 ))}
               </select>
@@ -174,18 +174,18 @@ export const StudyLogModal: React.FC<StudyLogModalProps> = ({
 
               <div>
                 <label
-                  htmlFor="log-exercises"
+                  htmlFor="log-questions"
                   className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  Exercises Solved
+                  Questions Solved
                 </label>
                 <input
-                  id="log-exercises"
+                  id="log-questions"
                   type="number"
                   min={0}
                   max={1000}
-                  value={exercisesCompleted}
-                  onChange={(e) => setExercisesCompleted(e.target.value)}
+                  value={questionsCompleted}
+                  onChange={(e) => setQuestionsCompleted(e.target.value)}
                   className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>

@@ -9,7 +9,7 @@ interface SyllabusViewProps {
   onAddChapter: () => void;
   onEditChapter: (chapter: MathChapter) => void;
   onRequestDeleteChapter: (chapter: MathChapter) => void;
-  onStepExercises: (chapterId: string, delta: number) => void;
+  onStepQuestions: (chapterId: string, delta: number) => void;
   onQuickLogSession: (chapterId: string) => void;
 }
 
@@ -30,7 +30,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
   onAddChapter,
   onEditChapter,
   onRequestDeleteChapter,
-  onStepExercises,
+  onStepQuestions,
   onQuickLogSession,
 }) => {
   const [search, setSearch] = useState('');
@@ -153,7 +153,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
             No mathematics chapters yet
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Add your course chapters and total exercises per chapter to calculate syllabus completion, academic efficiency, and study trends.
+            Add your course chapters and total questions per chapter to calculate syllabus completion, academic efficiency, and study trends.
           </p>
           <button
             type="button"
@@ -180,7 +180,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                   <th className="py-3 px-4">Chapter</th>
                   <th className="py-3 px-4">Topic</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Exercises</th>
+                  <th className="py-3 px-4 text-right">Questions</th>
                   <th className="py-3 px-4 text-right">Syllabus %</th>
                   <th className="py-3 px-4 text-right">Mastery</th>
                   <th className="py-3 px-4 text-right">Target Date</th>
@@ -190,8 +190,8 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
                 {filteredChapters.map((ch) => {
                   const pct =
-                    ch.totalExercises > 0
-                      ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100)
+                    ch.totalQuestions > 0
+                      ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
                       : 0;
                   return (
                     <tr
@@ -218,21 +218,21 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => onStepExercises(ch.id, -1)}
-                            disabled={ch.completedExercises <= 0}
-                            aria-label={`Decrease completed exercises for ${ch.title}`}
+                            onClick={() => onStepQuestions(ch.id, -1)}
+                            disabled={ch.completedQuestions <= 0}
+                            aria-label={`Decrease completed questions for ${ch.title}`}
                             className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
                           >
                             <Minus className="w-3 h-3" aria-hidden="true" />
                           </button>
                           <span className="font-mono tabular-nums text-xs font-medium text-slate-900 dark:text-slate-100 min-w-[54px] text-center">
-                            {ch.completedExercises} / {ch.totalExercises}
+                            {ch.completedQuestions} / {ch.totalQuestions}
                           </span>
                           <button
                             type="button"
-                            onClick={() => onStepExercises(ch.id, 1)}
-                            disabled={ch.completedExercises >= ch.totalExercises}
-                            aria-label={`Increase completed exercises for ${ch.title}`}
+                            onClick={() => onStepQuestions(ch.id, 1)}
+                            disabled={ch.completedQuestions >= ch.totalQuestions}
+                            aria-label={`Increase completed questions for ${ch.title}`}
                             className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
                           >
                             <Plus className="w-3 h-3" aria-hidden="true" />
@@ -287,8 +287,8 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredChapters.map((ch, idx) => {
             const pct =
-              ch.totalExercises > 0
-                ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100)
+              ch.totalQuestions > 0
+                ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
                 : 0;
             return (
               <ScrollReveal key={ch.id} variant="up" delayMs={(idx % 3) * 60}>
@@ -322,7 +322,7 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                         Progress <span aria-hidden="true">·</span> Mastery {ch.masteryRating}%
                       </span>
                       <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
-                        {ch.completedExercises}/{ch.totalExercises} ({pct.toFixed(1)}%)
+                        {ch.completedQuestions}/{ch.totalQuestions} ({pct.toFixed(1)}%)
                       </span>
                     </div>
                     <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -341,21 +341,21 @@ export const SyllabusView: React.FC<SyllabusViewProps> = ({
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => onStepExercises(ch.id, -1)}
-                        disabled={ch.completedExercises <= 0}
-                        aria-label={`Decrease completed exercises for ${ch.title}`}
+                        onClick={() => onStepQuestions(ch.id, -1)}
+                        disabled={ch.completedQuestions <= 0}
+                        aria-label={`Decrease completed questions for ${ch.title}`}
                         className="pro-btn px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
                       >
                         -1
                       </button>
                       <button
                         type="button"
-                        onClick={() => onStepExercises(ch.id, 1)}
-                        disabled={ch.completedExercises >= ch.totalExercises}
-                        aria-label={`Increase completed exercises for ${ch.title}`}
+                        onClick={() => onStepQuestions(ch.id, 1)}
+                        disabled={ch.completedQuestions >= ch.totalQuestions}
+                        aria-label={`Increase completed questions for ${ch.title}`}
                         className="pro-btn px-2.5 py-1 text-xs font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-40"
                       >
-                        +1 Exercise
+                        +1 Question
                       </button>
                     </div>
 

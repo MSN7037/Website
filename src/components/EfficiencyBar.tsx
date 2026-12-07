@@ -83,7 +83,7 @@ export const EfficiencyBar: React.FC<EfficiencyBarProps> = ({
           ) : (
             <form onSubmit={handleSaveGoal} className="flex items-center gap-2">
               <label htmlFor="daily-goal-input" className="sr-only">
-                Daily exercise target
+                Daily question target
               </label>
               <input
                 id="daily-goal-input"

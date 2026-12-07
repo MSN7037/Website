@@ -17,7 +17,7 @@ import type { CourseProfile, DailyProgressRecord, MathChapter, StudyLog } from '
 
 const sampleProfile: CourseProfile = {
   courseTitle: 'Linear Algebra, Proofs & Applications',
-  dailyExerciseGoal: 10,
+  dailyQuestionGoal: 10,
   targetCompletionDate: '2026-12-20',
   theme: 'light',
 };
@@ -28,8 +28,8 @@ const sampleChapters: MathChapter[] = [
     order: 0,
     title: 'Vector Spaces',
     topic: 'Linear Algebra',
-    totalExercises: 20,
-    completedExercises: 20,
+    totalQuestions: 20,
+    completedQuestions: 20,
     masteryRating: 90,
     status: 'completed',
     targetDate: '2026-11-20',
@@ -40,8 +40,8 @@ const sampleChapters: MathChapter[] = [
     order: 1,
     title: 'Eigenvalues',
     topic: 'Linear Algebra',
-    totalExercises: 30,
-    completedExercises: 15,
+    totalQuestions: 30,
+    completedQuestions: 15,
     masteryRating: 80,
     status: 'in_progress',
     targetDate: '2026-12-01',
@@ -55,7 +55,7 @@ const sampleLogs: StudyLog[] = [
     chapterId: 'c1',
     chapterTitle: 'Vector Spaces',
     date: '2026-11-26',
-    exercisesCompleted: 10,
+    questionsCompleted: 10,
     accuracyPct: 90,
     minutesSpent: 60,
     notes: 'Proofs, part 1',
@@ -65,7 +65,7 @@ const sampleLogs: StudyLog[] = [
     chapterId: 'c2',
     chapterTitle: 'Eigenvalues',
     date: '2026-11-27',
-    exercisesCompleted: 10,
+    questionsCompleted: 10,
     accuracyPct: 80,
     minutesSpent: 75,
     notes: 'Characteristic equations',
@@ -75,7 +75,7 @@ const sampleLogs: StudyLog[] = [
     chapterId: 'c2',
     chapterTitle: 'Eigenvalues',
     date: '2026-11-28',
-    exercisesCompleted: 5,
+    questionsCompleted: 5,
     accuracyPct: 85,
     minutesSpent: 45,
     notes: 'Practice set',
@@ -95,7 +95,7 @@ test('default chapters and study logs start empty so user controls everything', 
 test('calculateCourseMetrics handles empty state safely without NaN', () => {
   const metrics = calculateCourseMetrics([], [], 10, '2026-11-28');
   assert.equal(metrics.totalChapters, 0);
-  assert.equal(metrics.totalExercises, 0);
+  assert.equal(metrics.totalQuestions, 0);
   assert.equal(metrics.syllabusPct, 0);
   assert.equal(metrics.academicEfficiencyScore, 0);
   assert.equal(metrics.efficiencyBand, 'Needs Focus');
@@ -106,9 +106,9 @@ test('calculateCourseMetrics computes exact syllabus %, mastery, streak, and bou
   assert.equal(metrics.totalChapters, 2);
   assert.equal(metrics.completedChapters, 1);
   assert.equal(metrics.inProgressChapters, 1);
-  assert.equal(metrics.totalExercises, 50);
-  assert.equal(metrics.completedExercises, 35);
-  assert.equal(metrics.remainingExercises, 15);
+  assert.equal(metrics.totalQuestions, 50);
+  assert.equal(metrics.completedQuestions, 35);
+  assert.equal(metrics.remainingQuestions, 15);
   assert.equal(metrics.syllabusPct, 70);
   assert.equal(metrics.currentStreakDays, 3);
   assert.ok(metrics.academicEfficiencyScore > 0 && metrics.academicEfficiencyScore <= 100);
@@ -127,7 +127,8 @@ test('buildTrendSeries sorts chronologically and tracks cumulative syllabus perc
   assert.equal(points.length, 3);
   assert.equal(points[0].date, '2026-11-26');
   assert.equal(points[2].date, '2026-11-28');
-  assert.equal(points[2].cumulativeExercises, 35);
+  assert.equal(points[2].questionsSolved, 5);
+  assert.equal(points[2].cumulativeQuestions, 35);
   assert.equal(points[2].cumulativePct, 70);
 });
 
@@ -144,8 +145,8 @@ test('validateChapterDraft rejects invalid counts and empty titles', () => {
     validateChapterDraft({
       title: '   ',
       topic: 'Calculus',
-      totalExercises: 10,
-      completedExercises: 0,
+      totalQuestions: 10,
+      completedQuestions: 0,
       masteryRating: 80,
       targetDate: '2026-12-01',
       notes: '',
@@ -155,8 +156,8 @@ test('validateChapterDraft rejects invalid counts and empty titles', () => {
     validateChapterDraft({
       title: 'Integrals',
       topic: 'Calculus',
-      totalExercises: 10,
-      completedExercises: 12,
+      totalQuestions: 10,
+      completedQuestions: 12,
       masteryRating: 80,
       targetDate: '2026-12-01',
       notes: '',
@@ -166,8 +167,8 @@ test('validateChapterDraft rejects invalid counts and empty titles', () => {
     validateChapterDraft({
       title: 'Integrals',
       topic: 'Calculus',
-      totalExercises: 10,
-      completedExercises: 6,
+      totalQuestions: 10,
+      completedQuestions: 6,
       masteryRating: 80,
       targetDate: '2026-12-01',
       notes: '',
@@ -181,7 +182,7 @@ test('validateStudyLogDraft validates duration and accuracy bounds', () => {
     validateStudyLogDraft({
       chapterId: 'c1',
       date: '2026-11-28',
-      exercisesCompleted: 5,
+      questionsCompleted: 5,
       accuracyPct: 120,
       minutesSpent: 45,
       notes: '',
@@ -191,7 +192,7 @@ test('validateStudyLogDraft validates duration and accuracy bounds', () => {
     validateStudyLogDraft({
       chapterId: 'c1',
       date: '2026-11-28',
-      exercisesCompleted: 5,
+      questionsCompleted: 5,
       accuracyPct: 90,
       minutesSpent: 45,
       notes: 'Clean run',
@@ -213,7 +214,7 @@ test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid
   const records: DailyProgressRecord[] = [
     {
       date: '2026-11-20',
-      exercisesSolved: 6,
+      questionsSolved: 6,
       minutesSpent: 40,
       goalTarget: 5,
       goalMet: true,
@@ -223,7 +224,7 @@ test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid
     },
     {
       date: '2026-11-21',
-      exercisesSolved: 8,
+      questionsSolved: 8,
       minutesSpent: 50,
       goalTarget: 5,
       goalMet: true,
@@ -233,7 +234,7 @@ test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid
     },
     {
       date: '2026-11-22',
-      exercisesSolved: 5,
+      questionsSolved: 5,
       minutesSpent: 30,
       goalTarget: 5,
       goalMet: true,
@@ -243,7 +244,7 @@ test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid
     },
     {
       date: '2026-11-23',
-      exercisesSolved: 7,
+      questionsSolved: 7,
       minutesSpent: 45,
       goalTarget: 5,
       goalMet: true,
@@ -253,7 +254,7 @@ test('computeStreakSummary calculates current, longest, at-risk, and 14-day grid
     },
     {
       date: '2026-11-27',
-      exercisesSolved: 4,
+      questionsSolved: 4,
       minutesSpent: 25,
       goalTarget: 5,
       goalMet: false,
@@ -283,7 +284,7 @@ test('validateDailyProgressDraft enforces bounds and requires activity', () => {
   assert.ok(
     validateDailyProgressDraft({
       date: '2026-11-28',
-      exercisesSolved: 0,
+      questionsSolved: 0,
       minutesSpent: 0,
       focusTopic: 'Algebra',
       reflection: '',
@@ -292,7 +293,7 @@ test('validateDailyProgressDraft enforces bounds and requires activity', () => {
   assert.equal(
     validateDailyProgressDraft({
       date: '2026-11-28',
-      exercisesSolved: 6,
+      questionsSolved: 6,
       minutesSpent: 35,
       focusTopic: 'Linear Algebra',
       reflection: 'Solved matrix rank problems',

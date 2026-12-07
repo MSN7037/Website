@@ -71,9 +71,9 @@ async function startServer() {
             properties: {
               headline: { type: Type.STRING, description: 'Short 1-sentence progress diagnosis.' },
               bottleneckChapter: { type: Type.STRING, description: 'Chapter needing immediate attention.' },
-              recommendedDailyExercises: {
+              recommendedDailyQuestions: {
                 type: Type.INTEGER,
-                description: 'Suggested daily exercise count to stay on schedule.',
+                description: 'Suggested daily question count to stay on schedule.',
               },
               recommendations: {
                 type: Type.ARRAY,
@@ -81,7 +81,7 @@ async function startServer() {
                 description: 'Three concrete study actions.',
               },
             },
-            required: ['headline', 'bottleneckChapter', 'recommendedDailyExercises', 'recommendations'],
+            required: ['headline', 'bottleneckChapter', 'recommendedDailyQuestions', 'recommendations'],
           },
         },
       });

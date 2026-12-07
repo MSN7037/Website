@@ -31,13 +31,13 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
       return { width, height, padLeft, padTop, innerW, innerH, coords: [], maxDaily: 10 };
     }
 
-    const maxDaily = Math.max(10, ...points.map((p) => p.exercisesSolved));
+    const maxDaily = Math.max(10, ...points.map((p) => p.questionsSolved));
     const stepX = points.length > 1 ? innerW / (points.length - 1) : innerW / 2;
 
     const coords = points.map((pt, idx) => {
       const x = points.length > 1 ? padLeft + idx * stepX : padLeft + innerW / 2;
       const yPct = padTop + innerH - (pt.cumulativePct / 100) * innerH;
-      const barH = (pt.exercisesSolved / maxDaily) * (innerH * 0.65);
+      const barH = (pt.questionsSolved / maxDaily) * (innerH * 0.65);
       const barY = padTop + innerH - barH;
       return { x, yPct, barH, barY, pt };
     });
@@ -74,7 +74,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
               Syllabus Velocity &amp; Completion Trend
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Cumulative syllabus % (line) and daily exercises solved (bars)
+              Cumulative syllabus % (line) and daily questions solved (bars)
             </p>
           </div>
 
@@ -111,7 +111,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
                 Syllabus: {activePoint.pt.cumulativePct.toFixed(1)}%
               </span>
               <span className="font-mono tabular-nums">
-                Solved: {activePoint.pt.exercisesSolved} qs
+                Solved: {activePoint.pt.questionsSolved} qs
               </span>
               <span className="font-mono tabular-nums">
                 Duration: {activePoint.pt.minutesSpent} min
@@ -176,7 +176,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
               {/* Area Fill */}
               {areaPath && <path d={areaPath} fill="url(#eulerAreaGrad)" />}
 
-              {/* Daily Exercises Bars */}
+              {/* Daily Questions Bars */}
               {chartGeometry.coords.map((c, idx) => {
                 const barWidth = Math.max(8, Math.min(20, chartGeometry.innerW / Math.max(1, points.length) * 0.42));
                 const isActive = hoveredIdx === idx;
@@ -186,7 +186,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
                     x={c.x - barWidth / 2}
                     y={c.barY}
                     width={barWidth}
-                    height={Math.max(2, c.barH)}
+                    height={c.barH > 0 ? Math.max(2, c.barH) : 0}
                     rx={3}
                     className={
                       isActive
@@ -265,7 +265,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
             Chapter Completion Breakdown
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Exercise completion and mastery score by chapter
+            Question completion and mastery score by chapter
           </p>
         </div>
 
@@ -277,8 +277,8 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
           <div className="space-y-3.5 overflow-y-auto max-h-[280px] pr-1">
             {sortedChapters.map((ch) => {
               const pct =
-                ch.totalExercises > 0
-                  ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100)
+                ch.totalQuestions > 0
+                  ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
                   : 0;
               const barColor =
                 pct >= 100
@@ -294,7 +294,7 @@ export const TrendCharts: React.FC<TrendChartsProps> = ({
                       {ch.title}
                     </span>
                     <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
-                      {ch.completedExercises}/{ch.totalExercises} · {pct}%
+                      {ch.completedQuestions}/{ch.totalQuestions} · {pct}%
                     </span>
                   </div>
                   <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">

@@ -141,7 +141,7 @@ export function subscribeToUserData(
         const d = snap.data();
         callbacks.onProfile({
           courseTitle: String(d.courseTitle ?? 'Mathematics Course'),
-          dailyExerciseGoal: Number(d.dailyExerciseGoal ?? 8),
+          dailyQuestionGoal: Number(d.dailyQuestionGoal ?? d.dailyExerciseGoal ?? 8),
           targetCompletionDate: String(d.targetCompletionDate ?? '2026-12-20'),
           theme: d.theme === 'dark' ? 'dark' : 'light',
         });
@@ -174,8 +174,8 @@ export function subscribeToUserData(
           order: Number(data.order ?? 0),
           title: String(data.title ?? ''),
           topic: String(data.topic ?? 'Mathematics'),
-          totalExercises: Number(data.totalExercises ?? 1),
-          completedExercises: Number(data.completedExercises ?? 0),
+          totalQuestions: Number(data.totalQuestions ?? data.totalExercises ?? 1),
+          completedQuestions: Number(data.completedQuestions ?? data.completedExercises ?? 0),
           masteryRating: Number(data.masteryRating ?? 0),
           status:
             data.status === 'completed' || data.status === 'in_progress'
@@ -212,7 +212,7 @@ export function subscribeToUserData(
           chapterId: String(data.chapterId ?? ''),
           chapterTitle: String(data.chapterTitle ?? ''),
           date: String(data.date ?? ''),
-          exercisesCompleted: Number(data.exercisesCompleted ?? 0),
+          questionsCompleted: Number(data.questionsCompleted ?? data.exercisesCompleted ?? 0),
           accuracyPct: Number(data.accuracyPct ?? 0),
           minutesSpent: Number(data.minutesSpent ?? 1),
           notes: String(data.notes ?? ''),
@@ -243,7 +243,7 @@ export function subscribeToUserData(
         const data = d.data();
         return {
           date: String(data.date ?? d.id),
-          exercisesSolved: Number(data.exercisesSolved ?? 0),
+          questionsSolved: Number(data.questionsSolved ?? data.exercisesSolved ?? 0),
           minutesSpent: Number(data.minutesSpent ?? 0),
           goalTarget: Number(data.goalTarget ?? 5),
           goalMet: Boolean(data.goalMet),
@@ -283,7 +283,7 @@ export async function saveProfileToCloud(
       await setDoc(ref, {
         userId,
         courseTitle: profile.courseTitle.slice(0, 120),
-        dailyExerciseGoal: Math.max(1, Math.min(500, Math.round(profile.dailyExerciseGoal))),
+        dailyQuestionGoal: Math.max(1, Math.min(500, Math.round(profile.dailyQuestionGoal))),
         targetCompletionDate: profile.targetCompletionDate,
         theme: profile.theme,
         createdAt: serverTimestamp(),
@@ -292,7 +292,7 @@ export async function saveProfileToCloud(
     } else {
       await updateDoc(ref, {
         courseTitle: profile.courseTitle.slice(0, 120),
-        dailyExerciseGoal: Math.max(1, Math.min(500, Math.round(profile.dailyExerciseGoal))),
+        dailyQuestionGoal: Math.max(1, Math.min(500, Math.round(profile.dailyQuestionGoal))),
         targetCompletionDate: profile.targetCompletionDate,
         theme: profile.theme,
         updatedAt: serverTimestamp(),
@@ -317,8 +317,8 @@ export async function upsertChapterToCloud(
         order: chapter.order,
         title: chapter.title.slice(0, 140),
         topic: chapter.topic.slice(0, 60),
-        totalExercises: chapter.totalExercises,
-        completedExercises: chapter.completedExercises,
+        totalQuestions: chapter.totalQuestions,
+        completedQuestions: chapter.completedQuestions,
         masteryRating: chapter.masteryRating,
         status: chapter.status,
         targetDate: chapter.targetDate,
@@ -331,8 +331,8 @@ export async function upsertChapterToCloud(
         order: chapter.order,
         title: chapter.title.slice(0, 140),
         topic: chapter.topic.slice(0, 60),
-        totalExercises: chapter.totalExercises,
-        completedExercises: chapter.completedExercises,
+        totalQuestions: chapter.totalQuestions,
+        completedQuestions: chapter.completedQuestions,
         masteryRating: chapter.masteryRating,
         status: chapter.status,
         targetDate: chapter.targetDate,
@@ -362,7 +362,7 @@ export async function createStudyLogInCloud(userId: string, log: StudyLog): Prom
       chapterId: log.chapterId,
       chapterTitle: log.chapterTitle.slice(0, 140),
       date: log.date,
-      exercisesCompleted: log.exercisesCompleted,
+      questionsCompleted: log.questionsCompleted,
       accuracyPct: log.accuracyPct,
       minutesSpent: log.minutesSpent,
       notes: log.notes.slice(0, 500),
@@ -382,7 +382,7 @@ export async function saveDailyProgressToCloud(
     const ref = doc(db, 'users', userId, 'dailyProgress', record.date);
     const snap = await getDoc(ref);
     const payload = {
-      exercisesSolved: Math.max(0, Math.min(2000, Math.round(record.exercisesSolved))),
+      questionsSolved: Math.max(0, Math.min(2000, Math.round(record.questionsSolved))),
       minutesSpent: Math.max(0, Math.min(1440, Math.round(record.minutesSpent))),
       goalTarget: Math.max(1, Math.min(500, Math.round(record.goalTarget))),
       goalMet: Boolean(record.goalMet),

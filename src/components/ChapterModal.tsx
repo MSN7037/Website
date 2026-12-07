@@ -33,8 +33,8 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
   const isNew = !initialChapter;
   const [title, setTitle] = useState('');
   const [topic, setTopic] = useState('Calculus');
-  const [totalExercises, setTotalExercises] = useState('20');
-  const [completedExercises, setCompletedExercises] = useState('0');
+  const [totalQuestions, setTotalQuestions] = useState('20');
+  const [completedQuestions, setCompletedQuestions] = useState('0');
   const [masteryRating, setMasteryRating] = useState('80');
   const [targetDate, setTargetDate] = useState('2026-12-15');
   const [notes, setNotes] = useState('');
@@ -45,16 +45,16 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
     if (initialChapter) {
       setTitle(initialChapter.title);
       setTopic(initialChapter.topic);
-      setTotalExercises(String(initialChapter.totalExercises));
-      setCompletedExercises(String(initialChapter.completedExercises));
+      setTotalQuestions(String(initialChapter.totalQuestions));
+      setCompletedQuestions(String(initialChapter.completedQuestions));
       setMasteryRating(String(initialChapter.masteryRating));
       setTargetDate(initialChapter.targetDate);
       setNotes(initialChapter.notes);
     } else {
       setTitle('');
       setTopic('Calculus');
-      setTotalExercises('20');
-      setCompletedExercises('0');
+      setTotalQuestions('20');
+      setCompletedQuestions('0');
       setMasteryRating('80');
       setTargetDate(new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10));
       setNotes('');
@@ -66,15 +66,15 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedTotal = Number.parseInt(totalExercises, 10);
-    const parsedCompleted = Number.parseInt(completedExercises, 10);
+    const parsedTotal = Number.parseInt(totalQuestions, 10);
+    const parsedCompleted = Number.parseInt(completedQuestions, 10);
     const parsedMastery = Number.parseInt(masteryRating, 10);
 
     const validationError = validateChapterDraft({
       title,
       topic,
-      totalExercises: parsedTotal,
-      completedExercises: parsedCompleted,
+      totalQuestions: parsedTotal,
+      completedQuestions: parsedCompleted,
       masteryRating: parsedMastery,
       targetDate,
       notes,
@@ -90,8 +90,8 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
       order: initialChapter?.order ?? nextOrder,
       title: title.trim(),
       topic: topic.trim(),
-      totalExercises: parsedTotal,
-      completedExercises: parsedCompleted,
+      totalQuestions: parsedTotal,
+      completedQuestions: parsedCompleted,
       masteryRating: parsedMastery,
       status: deriveChapterStatus(parsedCompleted, parsedTotal),
       targetDate,
@@ -196,36 +196,36 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label
-                htmlFor="ch-total-ex"
+                htmlFor="ch-total-qs"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Total Exercises
+                Total Questions
               </label>
               <input
-                id="ch-total-ex"
+                id="ch-total-qs"
                 type="number"
                 min={1}
                 max={10000}
-                value={totalExercises}
-                onChange={(e) => setTotalExercises(e.target.value)}
+                value={totalQuestions}
+                onChange={(e) => setTotalQuestions(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div>
               <label
-                htmlFor="ch-completed-ex"
+                htmlFor="ch-completed-qs"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Completed
               </label>
               <input
-                id="ch-completed-ex"
+                id="ch-completed-qs"
                 type="number"
                 min={0}
                 max={10000}
-                value={completedExercises}
-                onChange={(e) => setCompletedExercises(e.target.value)}
+                value={completedQuestions}
+                onChange={(e) => setCompletedQuestions(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -261,7 +261,7 @@ export const ChapterModal: React.FC<ChapterModalProps> = ({
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional theorem references or exercise reminders..."
+              placeholder="Optional theorem references or question reminders..."
               className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>

@@ -51,7 +51,7 @@ export const MATH_QUOTES: DailyQuote[] = [
   {
     text: 'The only way to learn mathematics is to do mathematics.',
     author: 'Paul Halmos',
-    context: 'On active exercise practice',
+    context: 'On active question practice',
   },
   {
     text: 'What is now proved was once only imagined.',
@@ -83,9 +83,9 @@ export function roundToOneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-export function deriveChapterStatus(completedExercises: number, totalExercises: number): ChapterStatus {
-  if (totalExercises <= 0 || completedExercises <= 0) return 'not_started';
-  if (completedExercises >= totalExercises) return 'completed';
+export function deriveChapterStatus(completedQuestions: number, totalQuestions: number): ChapterStatus {
+  if (totalQuestions <= 0 || completedQuestions <= 0) return 'not_started';
+  if (completedQuestions >= totalQuestions) return 'completed';
   return 'in_progress';
 }
 
@@ -104,7 +104,7 @@ function buildDailyTotalsMap(
 ): Map<
   string,
   {
-    exercises: number;
+    questions: number;
     minutes: number;
     checkedIn: boolean;
     focusTopic: string;
@@ -115,7 +115,7 @@ function buildDailyTotalsMap(
   const byDate = new Map<
     string,
     {
-      exercises: number;
+      questions: number;
       minutes: number;
       checkedIn: boolean;
       focusTopic: string;
@@ -126,16 +126,16 @@ function buildDailyTotalsMap(
 
   for (const log of logs) {
     const existing = byDate.get(log.date) ?? {
-      exercises: 0,
+      questions: 0,
       minutes: 0,
       checkedIn: false,
       focusTopic: '',
       reflection: '',
       goalTarget: null,
     };
-    existing.exercises += Math.max(0, log.exercisesCompleted);
+    existing.questions += Math.max(0, log.questionsCompleted);
     existing.minutes += Math.max(0, log.minutesSpent);
-    if (log.exercisesCompleted > 0 || log.minutesSpent > 0) {
+    if (log.questionsCompleted > 0 || log.minutesSpent > 0) {
       existing.checkedIn = true;
     }
     if (!existing.focusTopic && log.chapterTitle) {
@@ -146,19 +146,19 @@ function buildDailyTotalsMap(
 
   for (const rec of dailyRecords) {
     const existing = byDate.get(rec.date) ?? {
-      exercises: 0,
+      questions: 0,
       minutes: 0,
       checkedIn: false,
       focusTopic: '',
       reflection: '',
       goalTarget: null,
     };
-    const exercises = Math.max(existing.exercises, Math.max(0, rec.exercisesSolved));
+    const questions = Math.max(existing.questions, Math.max(0, rec.questionsSolved));
     const minutes = Math.max(existing.minutes, Math.max(0, rec.minutesSpent));
     byDate.set(rec.date, {
-      exercises,
+      questions,
       minutes,
-      checkedIn: existing.checkedIn || rec.checkedIn || exercises > 0 || minutes > 0,
+      checkedIn: existing.checkedIn || rec.checkedIn || questions > 0 || minutes > 0,
       focusTopic: rec.focusTopic || existing.focusTopic,
       reflection: rec.reflection || existing.reflection,
       goalTarget: rec.goalTarget,
@@ -176,7 +176,7 @@ export function computeStreak(
   const byDate = buildDailyTotalsMap(logs, dailyRecords);
   const activeDates = new Set<string>();
   for (const [date, entry] of byDate.entries()) {
-    if (entry.checkedIn || entry.exercises > 0 || entry.minutes > 0) {
+    if (entry.checkedIn || entry.questions > 0 || entry.minutes > 0) {
       activeDates.add(date);
     }
   }
@@ -233,7 +233,7 @@ export function computeStreakSummary(
   const byDate = buildDailyTotalsMap(logs, dailyRecords);
   const activeDates = new Set<string>();
   for (const [date, entry] of byDate.entries()) {
-    if (entry.checkedIn || entry.exercises > 0 || entry.minutes > 0) {
+    if (entry.checkedIn || entry.questions > 0 || entry.minutes > 0) {
       activeDates.add(date);
     }
   }
@@ -243,10 +243,10 @@ export function computeStreakSummary(
   const totalActiveDays = activeDates.size;
 
   const todayEntry = byDate.get(referenceDateStr);
-  const todayExercises = todayEntry?.exercises ?? 0;
+  const todayQuestions = todayEntry?.questions ?? 0;
   const todayMinutes = todayEntry?.minutes ?? 0;
   const todayActive = activeDates.has(referenceDateStr);
-  const todayGoalMet = todayExercises >= safeGoal;
+  const todayGoalMet = todayQuestions >= safeGoal;
   const streakAtRisk = currentStreakDays > 0 && !todayActive;
 
   const refDate = new Date(`${referenceDateStr}T00:00:00Z`);
@@ -258,7 +258,7 @@ export function computeStreakSummary(
       dt.setUTCDate(dt.getUTCDate() - offset);
       const iso = dt.toISOString().slice(0, 10);
       const entry = byDate.get(iso);
-      const exercisesSolved = entry?.exercises ?? 0;
+      const questionsSolved = entry?.questions ?? 0;
       const minutesSpent = entry?.minutes ?? 0;
       const active = activeDates.has(iso);
       const targetForDay = entry?.goalTarget ?? safeGoal;
@@ -266,9 +266,9 @@ export function computeStreakSummary(
         date: iso,
         shortDay: weekdayNames[dt.getUTCDay()],
         dayNum: String(dt.getUTCDate()),
-        exercisesSolved,
+        questionsSolved,
         minutesSpent,
-        goalMet: exercisesSolved >= targetForDay,
+        goalMet: questionsSolved >= targetForDay,
         active,
         isToday: iso === referenceDateStr,
         checkedIn: Boolean(entry?.checkedIn),
@@ -283,7 +283,7 @@ export function computeStreakSummary(
     longestStreakDays,
     totalActiveDays,
     todayActive,
-    todayExercises,
+    todayQuestions,
     todayMinutes,
     todayGoalMet,
     streakAtRisk,
@@ -301,36 +301,36 @@ export function getEfficiencyBand(score: number): EfficiencyBand {
 export function calculateCourseMetrics(
   chapters: MathChapter[],
   logs: StudyLog[],
-  dailyExerciseGoal: number,
+  dailyQuestionGoal: number,
   referenceDateStr: string = new Date().toISOString().slice(0, 10),
   dailyRecords: DailyProgressRecord[] = [],
 ): CourseMetrics {
   const totalChapters = chapters.length;
   const completedChapters = chapters.filter(
-    (c) => c.totalExercises > 0 && c.completedExercises >= c.totalExercises,
+    (c) => c.totalQuestions > 0 && c.completedQuestions >= c.totalQuestions,
   ).length;
   const inProgressChapters = chapters.filter(
-    (c) => c.completedExercises > 0 && c.completedExercises < c.totalExercises,
+    (c) => c.completedQuestions > 0 && c.completedQuestions < c.totalQuestions,
   ).length;
 
-  const totalExercises = chapters.reduce((sum, c) => sum + Math.max(0, c.totalExercises), 0);
-  const completedExercises = chapters.reduce(
-    (sum, c) => sum + clamp(c.completedExercises, 0, Math.max(0, c.totalExercises)),
+  const totalQuestions = chapters.reduce((sum, c) => sum + Math.max(0, c.totalQuestions), 0);
+  const completedQuestions = chapters.reduce(
+    (sum, c) => sum + clamp(c.completedQuestions, 0, Math.max(0, c.totalQuestions)),
     0,
   );
-  const remainingExercises = Math.max(0, totalExercises - completedExercises);
+  const remainingQuestions = Math.max(0, totalQuestions - completedQuestions);
 
   const syllabusPct =
-    totalExercises > 0 ? roundToOneDecimal((completedExercises / totalExercises) * 100) : 0;
+    totalQuestions > 0 ? roundToOneDecimal((completedQuestions / totalQuestions) * 100) : 0;
 
   const weightedMasteryNumerator = chapters.reduce((sum, c) => {
-    const done = clamp(c.completedExercises, 0, Math.max(0, c.totalExercises));
+    const done = clamp(c.completedQuestions, 0, Math.max(0, c.totalQuestions));
     return sum + done * clamp(c.masteryRating, 0, 100);
   }, 0);
 
   const weightedMasteryPct =
-    completedExercises > 0
-      ? roundToOneDecimal(weightedMasteryNumerator / completedExercises)
+    completedQuestions > 0
+      ? roundToOneDecimal(weightedMasteryNumerator / completedQuestions)
       : chapters.length > 0
         ? roundToOneDecimal(
             chapters.reduce((sum, c) => sum + clamp(c.masteryRating, 0, 100), 0) / chapters.length,
@@ -339,48 +339,48 @@ export function calculateCourseMetrics(
 
   const byDate = buildDailyTotalsMap(logs, dailyRecords);
   let totalStudyMinutes = 0;
-  let totalLoggedExercises = 0;
+  let totalLoggedQuestions = 0;
   let activeStudyDays = 0;
 
   for (const entry of byDate.values()) {
     totalStudyMinutes += entry.minutes;
-    totalLoggedExercises += entry.exercises;
-    if (entry.checkedIn || entry.exercises > 0 || entry.minutes > 0) {
+    totalLoggedQuestions += entry.questions;
+    if (entry.checkedIn || entry.questions > 0 || entry.minutes > 0) {
       activeStudyDays += 1;
     }
   }
 
-  const logsWithExercises = logs.filter((l) => l.exercisesCompleted > 0);
+  const logsWithQuestions = logs.filter((l) => l.questionsCompleted > 0);
   const avgAccuracyPct =
-    logsWithExercises.length > 0
+    logsWithQuestions.length > 0
       ? roundToOneDecimal(
-          logsWithExercises.reduce((sum, l) => sum + clamp(l.accuracyPct, 0, 100), 0) /
-            logsWithExercises.length,
+          logsWithQuestions.reduce((sum, l) => sum + clamp(l.accuracyPct, 0, 100), 0) /
+            logsWithQuestions.length,
         )
       : weightedMasteryPct;
 
-  const avgExercisesPerActiveDay =
-    activeStudyDays > 0 ? roundToOneDecimal(totalLoggedExercises / activeStudyDays) : 0;
+  const avgQuestionsPerActiveDay =
+    activeStudyDays > 0 ? roundToOneDecimal(totalLoggedQuestions / activeStudyDays) : 0;
 
   const currentStreakDays = computeStreak(logs, referenceDateStr, dailyRecords);
 
   // Academic Efficiency Score (0-100):
-  // 1. Pace Score (40%): average daily exercises vs daily goal (capped at 100) or syllabus completion fallback
-  const safeGoal = Math.max(1, dailyExerciseGoal);
+  // 1. Pace Score (40%): average daily questions vs daily goal (capped at 100) or syllabus completion fallback
+  const safeGoal = Math.max(1, dailyQuestionGoal);
   const paceRatio =
     activeStudyDays > 0
-      ? clamp((avgExercisesPerActiveDay / safeGoal) * 100, 0, 100)
+      ? clamp((avgQuestionsPerActiveDay / safeGoal) * 100, 0, 100)
       : syllabusPct;
   const paceScore = roundToOneDecimal(paceRatio);
 
   // 2. Mastery & Accuracy Score (35%): blend of weighted chapter mastery and logged session accuracy
   const masteryScore = roundToOneDecimal(
-    totalExercises > 0 ? weightedMasteryPct * 0.55 + avgAccuracyPct * 0.45 : 0,
+    totalQuestions > 0 ? weightedMasteryPct * 0.55 + avgAccuracyPct * 0.45 : 0,
   );
 
   // 3. Consistency & Syllabus Momentum (25%): blend of syllabus progress and active study consistency
   const consistencyRatio =
-    totalExercises > 0 || activeStudyDays > 0
+    totalQuestions > 0 || activeStudyDays > 0
       ? clamp(
           syllabusPct * 0.5 + Math.min(100, currentStreakDays * 14 + activeStudyDays * 4) * 0.5,
           0,
@@ -389,7 +389,7 @@ export function calculateCourseMetrics(
       : 0;
   const consistencyScore = roundToOneDecimal(consistencyRatio);
 
-  const hasAnyActivity = totalExercises > 0 || logs.length > 0 || activeStudyDays > 0;
+  const hasAnyActivity = totalQuestions > 0 || logs.length > 0 || activeStudyDays > 0;
   const academicEfficiencyScore = !hasAnyActivity
     ? 0
     : roundToOneDecimal(paceScore * 0.4 + masteryScore * 0.35 + consistencyScore * 0.25);
@@ -398,16 +398,16 @@ export function calculateCourseMetrics(
     totalChapters,
     completedChapters,
     inProgressChapters,
-    totalExercises,
-    completedExercises,
-    remainingExercises,
+    totalQuestions,
+    completedQuestions,
+    remainingQuestions,
     syllabusPct,
     weightedMasteryPct,
     totalStudyMinutes,
     avgAccuracyPct,
     activeStudyDays,
     currentStreakDays,
-    avgExercisesPerActiveDay,
+    avgQuestionsPerActiveDay,
     academicEfficiencyScore,
     efficiencyBand: getEfficiencyBand(academicEfficiencyScore),
     efficiencyBreakdown: {
@@ -424,43 +424,43 @@ export function buildTrendSeries(
   daysLimit = 14,
   dailyRecords: DailyProgressRecord[] = [],
 ): TrendPoint[] {
-  const totalExercises = chapters.reduce((sum, c) => sum + Math.max(0, c.totalExercises), 0);
+  const totalQuestions = chapters.reduce((sum, c) => sum + Math.max(0, c.totalQuestions), 0);
   const currentCompleted = chapters.reduce(
-    (sum, c) => sum + clamp(c.completedExercises, 0, Math.max(0, c.totalExercises)),
+    (sum, c) => sum + clamp(c.completedQuestions, 0, Math.max(0, c.totalQuestions)),
     0,
   );
 
   const byDate = new Map<
     string,
-    { exercises: number; minutes: number; accuracyWeighted: number; accuracyCount: number }
+    { questions: number; minutes: number; accuracyWeighted: number; accuracyCount: number }
   >();
 
   for (const log of logs) {
     const existing = byDate.get(log.date) ?? {
-      exercises: 0,
+      questions: 0,
       minutes: 0,
       accuracyWeighted: 0,
       accuracyCount: 0,
     };
-    existing.exercises += Math.max(0, log.exercisesCompleted);
+    existing.questions += Math.max(0, log.questionsCompleted);
     existing.minutes += Math.max(0, log.minutesSpent);
-    if (log.exercisesCompleted > 0) {
-      existing.accuracyWeighted += clamp(log.accuracyPct, 0, 100) * log.exercisesCompleted;
-      existing.accuracyCount += log.exercisesCompleted;
+    if (log.questionsCompleted > 0) {
+      existing.accuracyWeighted += clamp(log.accuracyPct, 0, 100) * log.questionsCompleted;
+      existing.accuracyCount += log.questionsCompleted;
     }
     byDate.set(log.date, existing);
   }
 
   for (const rec of dailyRecords) {
     const existing = byDate.get(rec.date) ?? {
-      exercises: 0,
+      questions: 0,
       minutes: 0,
       accuracyWeighted: 0,
       accuracyCount: 0,
     };
-    existing.exercises = Math.max(existing.exercises, Math.max(0, rec.exercisesSolved));
+    existing.questions = Math.max(existing.questions, Math.max(0, rec.questionsSolved));
     existing.minutes = Math.max(existing.minutes, Math.max(0, rec.minutesSpent));
-    if (rec.checkedIn || existing.exercises > 0 || existing.minutes > 0) {
+    if (rec.checkedIn || existing.questions > 0 || existing.minutes > 0) {
       byDate.set(rec.date, existing);
     }
   }
@@ -470,17 +470,17 @@ export function buildTrendSeries(
     return [];
   }
 
-  const totalLogged = sortedDates.reduce((s, d) => s + (byDate.get(d)?.exercises ?? 0), 0);
-  // Anchor cumulative exercises so the final point reflects current chapter completion
+  const totalLogged = sortedDates.reduce((s, d) => s + (byDate.get(d)?.questions ?? 0), 0);
+  // Anchor cumulative questions so the final point reflects current chapter completion
   const baselineOffset = Math.max(0, currentCompleted - totalLogged);
 
   let runningCumulative = baselineOffset;
   const allPoints: TrendPoint[] = sortedDates.map((date) => {
     const entry = byDate.get(date)!;
-    runningCumulative += entry.exercises;
-    const cappedCumulative = totalExercises > 0 ? Math.min(totalExercises, runningCumulative) : runningCumulative;
+    runningCumulative += entry.questions;
+    const cappedCumulative = totalQuestions > 0 ? Math.min(totalQuestions, runningCumulative) : runningCumulative;
     const cumulativePct =
-      totalExercises > 0 ? roundToOneDecimal((cappedCumulative / totalExercises) * 100) : 0;
+      totalQuestions > 0 ? roundToOneDecimal((cappedCumulative / totalQuestions) * 100) : 0;
 
     const dt = new Date(`${date}T00:00:00Z`);
     const label = Number.isNaN(dt.getTime())
@@ -490,11 +490,11 @@ export function buildTrendSeries(
     return {
       date,
       label,
-      exercisesSolved: entry.exercises,
+      questionsSolved: entry.questions,
       minutesSpent: entry.minutes,
       accuracyPct:
         entry.accuracyCount > 0 ? roundToOneDecimal(entry.accuracyWeighted / entry.accuracyCount) : null,
-      cumulativeExercises: cappedCumulative,
+      cumulativeQuestions: cappedCumulative,
       cumulativePct,
     };
   });
@@ -508,8 +508,8 @@ export function buildTrendSeries(
 export interface ChapterValidationInput {
   title: string;
   topic: string;
-  totalExercises: number;
-  completedExercises: number;
+  totalQuestions: number;
+  completedQuestions: number;
   masteryRating: number;
   targetDate: string;
   notes: string;
@@ -524,15 +524,15 @@ export function validateChapterDraft(input: ChapterValidationInput): string | nu
   if (topic.length === 0 || topic.length > 60) {
     return 'Topic branch must be between 1 and 60 characters.';
   }
-  if (!Number.isInteger(input.totalExercises) || input.totalExercises < 1 || input.totalExercises > 10000) {
-    return 'Total exercises must be a whole number between 1 and 10,000.';
+  if (!Number.isInteger(input.totalQuestions) || input.totalQuestions < 1 || input.totalQuestions > 10000) {
+    return 'Total questions must be a whole number between 1 and 10,000.';
   }
   if (
-    !Number.isInteger(input.completedExercises) ||
-    input.completedExercises < 0 ||
-    input.completedExercises > input.totalExercises
+    !Number.isInteger(input.completedQuestions) ||
+    input.completedQuestions < 0 ||
+    input.completedQuestions > input.totalQuestions
   ) {
-    return 'Completed exercises must be between 0 and total exercises.';
+    return 'Completed questions must be between 0 and total questions.';
   }
   if (!Number.isInteger(input.masteryRating) || input.masteryRating < 0 || input.masteryRating > 100) {
     return 'Mastery rating must be a whole number between 0 and 100.';
@@ -549,7 +549,7 @@ export function validateChapterDraft(input: ChapterValidationInput): string | nu
 export interface StudyLogValidationInput {
   chapterId: string;
   date: string;
-  exercisesCompleted: number;
+  questionsCompleted: number;
   accuracyPct: number;
   minutesSpent: number;
   notes: string;
@@ -562,8 +562,8 @@ export function validateStudyLogDraft(input: StudyLogValidationInput): string | 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     return 'Study date must use YYYY-MM-DD format.';
   }
-  if (!Number.isInteger(input.exercisesCompleted) || input.exercisesCompleted < 0 || input.exercisesCompleted > 1000) {
-    return 'Exercises completed must be a whole number between 0 and 1,000.';
+  if (!Number.isInteger(input.questionsCompleted) || input.questionsCompleted < 0 || input.questionsCompleted > 1000) {
+    return 'Questions completed must be a whole number between 0 and 1,000.';
   }
   if (!Number.isInteger(input.accuracyPct) || input.accuracyPct < 0 || input.accuracyPct > 100) {
     return 'Accuracy percentage must be between 0 and 100.';
@@ -579,7 +579,7 @@ export function validateStudyLogDraft(input: StudyLogValidationInput): string | 
 
 export interface DailyProgressValidationInput {
   date: string;
-  exercisesSolved: number;
+  questionsSolved: number;
   minutesSpent: number;
   focusTopic: string;
   reflection: string;
@@ -589,14 +589,14 @@ export function validateDailyProgressDraft(input: DailyProgressValidationInput):
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     return 'Progress date must use YYYY-MM-DD format.';
   }
-  if (!Number.isInteger(input.exercisesSolved) || input.exercisesSolved < 0 || input.exercisesSolved > 2000) {
-    return 'Exercises solved must be a whole number between 0 and 2,000.';
+  if (!Number.isInteger(input.questionsSolved) || input.questionsSolved < 0 || input.questionsSolved > 2000) {
+    return 'Questions solved must be a whole number between 0 and 2,000.';
   }
   if (!Number.isInteger(input.minutesSpent) || input.minutesSpent < 0 || input.minutesSpent > 1440) {
     return 'Study minutes must be a whole number between 0 and 1,440.';
   }
-  if (input.exercisesSolved === 0 && input.minutesSpent === 0) {
-    return 'Enter at least 1 exercise solved or 1 minute studied to record daily progress.';
+  if (input.questionsSolved === 0 && input.minutesSpent === 0) {
+    return 'Enter at least 1 question solved or 1 minute studied to record daily progress.';
   }
   if (input.focusTopic.trim().length > 80) {
     return 'Focus topic cannot exceed 80 characters.';
@@ -654,7 +654,7 @@ export function buildCsvReport(
   lines.push('SECTION,Course Summary');
   lines.push(['Course Title', escapeCsvCell(profile.courseTitle)].join(','));
   lines.push(['Syllabus Completed (%)', escapeCsvCell(metrics.syllabusPct)].join(','));
-  lines.push(['Exercises Completed', `${metrics.completedExercises} / ${metrics.totalExercises}`].join(','));
+  lines.push(['Questions Completed', `${metrics.completedQuestions} / ${metrics.totalQuestions}`].join(','));
   lines.push(['Academic Efficiency Score (%)', escapeCsvCell(metrics.academicEfficiencyScore)].join(','));
   lines.push(['Efficiency Band', escapeCsvCell(metrics.efficiencyBand)].join(','));
   lines.push(['Weighted Mastery (%)', escapeCsvCell(metrics.weightedMasteryPct)].join(','));
@@ -663,20 +663,20 @@ export function buildCsvReport(
 
   lines.push('SECTION,Chapters');
   lines.push(
-    ['Order', 'Chapter Title', 'Topic', 'Completed Exercises', 'Total Exercises', 'Completion (%)', 'Mastery (%)', 'Status', 'Target Date', 'Notes']
+    ['Order', 'Chapter Title', 'Topic', 'Completed Questions', 'Total Questions', 'Completion (%)', 'Mastery (%)', 'Status', 'Target Date', 'Notes']
       .map(escapeCsvCell)
       .join(','),
   );
 
   for (const ch of [...chapters].sort((a, b) => a.order - b.order)) {
-    const pct = ch.totalExercises > 0 ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100) : 0;
+    const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
     lines.push(
       [
         ch.order + 1,
         ch.title,
         ch.topic,
-        ch.completedExercises,
-        ch.totalExercises,
+        ch.completedQuestions,
+        ch.totalQuestions,
         pct,
         ch.masteryRating,
         ch.status,
@@ -690,11 +690,11 @@ export function buildCsvReport(
 
   lines.push('');
   lines.push('SECTION,Study Logs');
-  lines.push(['Date', 'Chapter', 'Exercises Solved', 'Accuracy (%)', 'Minutes Spent', 'Notes'].map(escapeCsvCell).join(','));
+  lines.push(['Date', 'Chapter', 'Questions Solved', 'Accuracy (%)', 'Minutes Spent', 'Notes'].map(escapeCsvCell).join(','));
 
   for (const log of [...logs].sort((a, b) => b.date.localeCompare(a.date))) {
     lines.push(
-      [log.date, log.chapterTitle, log.exercisesCompleted, log.accuracyPct, log.minutesSpent, log.notes]
+      [log.date, log.chapterTitle, log.questionsCompleted, log.accuracyPct, log.minutesSpent, log.notes]
         .map(escapeCsvCell)
         .join(','),
     );

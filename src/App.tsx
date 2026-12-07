@@ -64,14 +64,66 @@ function loadInitialLocalState(): LocalState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LocalState>;
-      if (parsed.profile && Array.isArray(parsed.chapters) && Array.isArray(parsed.logs)) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const rawProfile = parsed.profile as Record<string, unknown> | undefined;
+      if (rawProfile && Array.isArray(parsed.chapters) && Array.isArray(parsed.logs)) {
+        const profile: CourseProfile = {
+          ...DEFAULT_PROFILE,
+          courseTitle: typeof rawProfile.courseTitle === 'string' ? rawProfile.courseTitle : DEFAULT_PROFILE.courseTitle,
+          dailyQuestionGoal: Number(rawProfile.dailyQuestionGoal ?? rawProfile.dailyExerciseGoal ?? DEFAULT_PROFILE.dailyQuestionGoal),
+          targetCompletionDate:
+            typeof rawProfile.targetCompletionDate === 'string'
+              ? rawProfile.targetCompletionDate
+              : DEFAULT_PROFILE.targetCompletionDate,
+          theme: rawProfile.theme === 'dark' ? 'dark' : 'light',
+        };
+        const chapters: MathChapter[] = (parsed.chapters as Array<Record<string, unknown>>).map((ch) => ({
+          id: String(ch.id ?? ''),
+          order: Number(ch.order ?? 0),
+          title: String(ch.title ?? ''),
+          topic: String(ch.topic ?? 'Mathematics'),
+          totalQuestions: Number(ch.totalQuestions ?? ch.totalExercises ?? 1),
+          completedQuestions: Number(ch.completedQuestions ?? ch.completedExercises ?? 0),
+          masteryRating: Number(ch.masteryRating ?? 0),
+          status:
+            ch.status === 'completed' || ch.status === 'in_progress'
+              ? ch.status
+              : deriveChapterStatus(
+                  Number(ch.completedQuestions ?? ch.completedExercises ?? 0),
+                  Number(ch.totalQuestions ?? ch.totalExercises ?? 1),
+                ),
+          targetDate: String(ch.targetDate ?? DEFAULT_PROFILE.targetCompletionDate),
+          notes: String(ch.notes ?? ''),
+        }));
+        const logs: StudyLog[] = (parsed.logs as Array<Record<string, unknown>>).map((log) => ({
+          id: String(log.id ?? ''),
+          chapterId: String(log.chapterId ?? ''),
+          chapterTitle: String(log.chapterTitle ?? ''),
+          date: String(log.date ?? ''),
+          questionsCompleted: Number(log.questionsCompleted ?? log.exercisesCompleted ?? 0),
+          accuracyPct: Number(log.accuracyPct ?? 0),
+          minutesSpent: Number(log.minutesSpent ?? 0),
+          notes: String(log.notes ?? ''),
+        }));
+        const dailyRecords: DailyProgressRecord[] = Array.isArray(parsed.dailyRecords)
+          ? (parsed.dailyRecords as Array<Record<string, unknown>>).map((rec) => ({
+              date: String(rec.date ?? ''),
+              questionsSolved: Number(rec.questionsSolved ?? rec.exercisesSolved ?? 0),
+              minutesSpent: Number(rec.minutesSpent ?? 0),
+              goalTarget: Number(rec.goalTarget ?? profile.dailyQuestionGoal),
+              goalMet: Boolean(rec.goalMet),
+              checkedIn: Boolean(rec.checkedIn),
+              focusTopic: String(rec.focusTopic ?? ''),
+              reflection: String(rec.reflection ?? ''),
+              updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : undefined,
+            }))
+          : [];
         return {
-          profile: { ...DEFAULT_PROFILE, ...parsed.profile },
-          chapters: parsed.chapters,
-          logs: parsed.logs,
-          dailyRecords: Array.isArray(parsed.dailyRecords) ? parsed.dailyRecords : [],
-          flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : [],
+          profile,
+          chapters,
+          logs,
+          dailyRecords,
+          flashcards: Array.isArray(parsed.flashcards) ? (parsed.flashcards as FormulaFlashcard[]) : [],
         };
       }
     }
@@ -174,13 +226,13 @@ export default function App() {
   }, [profile, chapters, logs, dailyRecords, flashcards]);
 
   const metrics = useMemo(
-    () => calculateCourseMetrics(chapters, logs, profile.dailyExerciseGoal, todayIso, dailyRecords),
-    [chapters, logs, profile.dailyExerciseGoal, todayIso, dailyRecords],
+    () => calculateCourseMetrics(chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords),
+    [chapters, logs, profile.dailyQuestionGoal, todayIso, dailyRecords],
   );
 
   const streakSummary = useMemo(
-    () => computeStreakSummary(logs, dailyRecords, profile.dailyExerciseGoal, todayIso),
-    [logs, dailyRecords, profile.dailyExerciseGoal, todayIso],
+    () => computeStreakSummary(logs, dailyRecords, profile.dailyQuestionGoal, todayIso),
+    [logs, dailyRecords, profile.dailyQuestionGoal, todayIso],
   );
 
   const trendPoints = useMemo(() => {
@@ -201,7 +253,7 @@ export default function App() {
   }, []);
 
   const handleUpdateDailyGoal = useCallback((nextGoal: number) => {
-    setProfile((prev) => ({ ...prev, dailyExerciseGoal: nextGoal }));
+    setProfile((prev) => ({ ...prev, dailyQuestionGoal: nextGoal }));
   }, []);
 
   const handleSaveCourseSettings = useCallback((updated: CourseProfile) => {
@@ -237,17 +289,17 @@ export default function App() {
     });
   }, []);
 
-  const handleStepExercises = useCallback(
+  const handleStepQuestions = useCallback(
     (chapterId: string, delta: number) => {
       let updatedChapter: MathChapter | null = null;
       setChapters((prev) =>
         prev.map((ch) => {
           if (ch.id !== chapterId) return ch;
-          const nextCompleted = Math.max(0, Math.min(ch.totalExercises, ch.completedExercises + delta));
+          const nextCompleted = Math.max(0, Math.min(ch.totalQuestions, ch.completedQuestions + delta));
           updatedChapter = {
             ...ch,
-            completedExercises: nextCompleted,
-            status: deriveChapterStatus(nextCompleted, ch.totalExercises),
+            completedQuestions: nextCompleted,
+            status: deriveChapterStatus(nextCompleted, ch.totalQuestions),
           };
           return updatedChapter;
         }),
@@ -261,10 +313,10 @@ export default function App() {
           chapterId: ch.id,
           chapterTitle: ch.title,
           date: todayIso,
-          exercisesCompleted: delta,
+          questionsCompleted: delta,
           accuracyPct: ch.masteryRating > 0 ? ch.masteryRating : 85,
           minutesSpent: 15,
-          notes: 'Quick exercise check-off',
+          notes: 'Quick question check-off',
         };
         setLogs((prev) => [quickLog, ...prev]);
       }
@@ -282,20 +334,20 @@ export default function App() {
   const handleSaveStudyLog = useCallback((log: StudyLog) => {
     setLogs((prev) => [log, ...prev]);
 
-    if (log.exercisesCompleted > 0) {
+    if (log.questionsCompleted > 0) {
       setChapters((prev) =>
         prev.map((ch) => {
           if (ch.id !== log.chapterId) return ch;
-          const nextCompleted = Math.min(ch.totalExercises, ch.completedExercises + log.exercisesCompleted);
+          const nextCompleted = Math.min(ch.totalQuestions, ch.completedQuestions + log.questionsCompleted);
           const nextMastery =
             ch.masteryRating > 0
               ? Math.round(ch.masteryRating * 0.65 + log.accuracyPct * 0.35)
               : log.accuracyPct;
           return {
             ...ch,
-            completedExercises: nextCompleted,
+            completedQuestions: nextCompleted,
             masteryRating: nextMastery,
-            status: deriveChapterStatus(nextCompleted, ch.totalExercises),
+            status: deriveChapterStatus(nextCompleted, ch.totalQuestions),
           };
         }),
       );
@@ -617,7 +669,7 @@ export default function App() {
               <ScrollReveal variant="up" delayMs={60}>
                 <EfficiencyBar
                   metrics={metrics}
-                  dailyGoal={profile.dailyExerciseGoal}
+                  dailyGoal={profile.dailyQuestionGoal}
                   onUpdateGoal={handleUpdateDailyGoal}
                 />
               </ScrollReveal>
@@ -626,7 +678,7 @@ export default function App() {
               <ScrollReveal variant="up" delayMs={40}>
                 <DailyStreakCard
                   streak={streakSummary}
-                  dailyGoal={profile.dailyExerciseGoal}
+                  dailyGoal={profile.dailyQuestionGoal}
                   todayIso={todayIso}
                   dailyRecords={dailyRecords}
                   onSaveDailyProgress={handleSaveDailyProgress}
@@ -653,15 +705,15 @@ export default function App() {
                   </div>
 
                   <div className="p-5 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Exercises Completed</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Questions Completed</div>
                     <div
-                      data-testid="exercises-ratio"
+                      data-testid="questions-ratio"
                       className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-50 mt-1"
                     >
-                      {metrics.completedExercises} / {metrics.totalExercises}
+                      {metrics.completedQuestions} / {metrics.totalQuestions}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {metrics.remainingExercises} exercises remaining
+                      {metrics.remainingQuestions} questions remaining
                     </div>
                   </div>
 
@@ -684,7 +736,7 @@ export default function App() {
                       {metrics.currentStreakDays}d · {roundToOneDecimal(metrics.totalStudyMinutes / 60)}h
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {metrics.avgExercisesPerActiveDay} exercises / active day
+                      {metrics.avgQuestionsPerActiveDay} questions / active day
                     </div>
                   </div>
                 </section>
@@ -702,7 +754,7 @@ export default function App() {
                         Start tracking your mathematics progress
                       </h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Your syllabus is currently empty. Add your chapters and exercise counts to calculate completion percentages, academic efficiency, and study trends.
+                        Your syllabus is currently empty. Add your chapters and question counts to calculate completion percentages, academic efficiency, and study trends.
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <button
@@ -749,7 +801,7 @@ export default function App() {
                           Active Syllabus Table
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Quick exercise steppers update syllabus % and trend telemetry in real time
+                          Quick question steppers update syllabus % and trend telemetry in real time
                         </p>
                       </div>
                       <button
@@ -776,8 +828,8 @@ export default function App() {
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
                           {topChapters.map((ch) => {
                             const pct =
-                              ch.totalExercises > 0
-                                ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100)
+                              ch.totalQuestions > 0
+                                ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100)
                                 : 0;
                             return (
                               <tr key={ch.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
@@ -788,7 +840,7 @@ export default function App() {
                                   {ch.topic}
                                 </td>
                                 <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                  {ch.completedExercises} / {ch.totalExercises}
+                                  {ch.completedQuestions} / {ch.totalQuestions}
                                 </td>
                                 <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
                                   {pct.toFixed(1)}%
@@ -800,18 +852,18 @@ export default function App() {
                                   <div className="inline-flex items-center gap-1">
                                     <button
                                       type="button"
-                                      onClick={() => handleStepExercises(ch.id, -1)}
-                                      disabled={ch.completedExercises <= 0}
-                                      aria-label={`Decrease completed exercises for ${ch.title}`}
+                                      onClick={() => handleStepQuestions(ch.id, -1)}
+                                      disabled={ch.completedQuestions <= 0}
+                                      aria-label={`Decrease completed questions for ${ch.title}`}
                                       className="pro-btn p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
                                     >
                                       <Minus className="w-3 h-3" aria-hidden="true" />
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => handleStepExercises(ch.id, 1)}
-                                      disabled={ch.completedExercises >= ch.totalExercises}
-                                      aria-label={`Increase completed exercises for ${ch.title}`}
+                                      onClick={() => handleStepQuestions(ch.id, 1)}
+                                      disabled={ch.completedQuestions >= ch.totalQuestions}
+                                      aria-label={`Increase completed questions for ${ch.title}`}
                                       className="pro-btn px-2 py-1 text-xs font-medium rounded border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 disabled:opacity-40"
                                     >
                                       +1
@@ -862,7 +914,7 @@ export default function App() {
                 setChapterModalOpen(true);
               }}
               onRequestDeleteChapter={(ch) => setChapterToDelete(ch)}
-              onStepExercises={handleStepExercises}
+              onStepQuestions={handleStepQuestions}
               onQuickLogSession={(chId) => {
                 setLogDefaultChapterId(chId);
                 setLogModalOpen(true);
@@ -944,7 +996,7 @@ export default function App() {
       <ConfirmDialog
         open={clearAllConfirmOpen}
         title="Clear all chapters and study logs?"
-        description="This will remove all chapters, exercise counts, study logs, daily progress records, and flashcards so you can start completely fresh."
+        description="This will remove all chapters, question counts, study logs, daily progress records, and flashcards so you can start completely fresh."
         confirmLabel="Clear All Data"
         tone="danger"
         onConfirm={handleClearAllData}

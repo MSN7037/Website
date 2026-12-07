@@ -19,8 +19,8 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
   onSaveDailyProgress,
 }) => {
   const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [exercisesInput, setExercisesInput] = useState(
-    String(streak.todayExercises > 0 ? streak.todayExercises : dailyGoal),
+  const [questionsInput, setQuestionsInput] = useState(
+    String(streak.todayQuestions > 0 ? streak.todayQuestions : dailyGoal),
   );
   const [minutesInput, setMinutesInput] = useState(
     String(streak.todayMinutes > 0 ? streak.todayMinutes : 30),
@@ -36,10 +36,10 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
   useEffect(() => {
     const rec = dailyRecords.find((r) => r.date === selectedDate);
     const cell = streak.last14Days.find((d) => d.date === selectedDate);
-    const ex = rec?.exercisesSolved ?? cell?.exercisesSolved ?? 0;
+    const qs = rec?.questionsSolved ?? cell?.questionsSolved ?? 0;
     const mins = rec?.minutesSpent ?? cell?.minutesSpent ?? 0;
 
-    setExercisesInput(String(ex > 0 ? ex : selectedDate === todayIso ? dailyGoal : 0));
+    setQuestionsInput(String(qs > 0 ? qs : selectedDate === todayIso ? dailyGoal : 0));
     setMinutesInput(String(mins > 0 ? mins : selectedDate === todayIso ? 30 : 0));
     setFocusTopic(rec?.focusTopic ?? cell?.focusTopic ?? '');
     setReflection(rec?.reflection ?? cell?.reflection ?? '');
@@ -48,12 +48,12 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedExercises = Number.parseInt(exercisesInput, 10);
+    const parsedQuestions = Number.parseInt(questionsInput, 10);
     const parsedMinutes = Number.parseInt(minutesInput, 10);
 
     const validationError = validateDailyProgressDraft({
       date: selectedDate,
-      exercisesSolved: Number.isNaN(parsedExercises) ? -1 : parsedExercises,
+      questionsSolved: Number.isNaN(parsedQuestions) ? -1 : parsedQuestions,
       minutesSpent: Number.isNaN(parsedMinutes) ? -1 : parsedMinutes,
       focusTopic,
       reflection,
@@ -66,10 +66,10 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
 
     const record: DailyProgressRecord = {
       date: selectedDate,
-      exercisesSolved: parsedExercises,
+      questionsSolved: parsedQuestions,
       minutesSpent: parsedMinutes,
       goalTarget: dailyGoal,
-      goalMet: parsedExercises >= dailyGoal,
+      goalMet: parsedQuestions >= dailyGoal,
       checkedIn: true,
       focusTopic: focusTopic.trim().slice(0, 80),
       reflection: reflection.trim().slice(0, 500),
@@ -78,13 +78,13 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
 
     onSaveDailyProgress(record);
     setError(null);
-    setSavedNotice(`Saved ${selectedDate} · ${parsedExercises} question(s), ${parsedMinutes} min`);
+    setSavedNotice(`Saved ${selectedDate} · ${parsedQuestions} question(s), ${parsedMinutes} min`);
     setTimeout(() => setSavedNotice(null), 3500);
   };
 
   const todayProgressPct = Math.min(
     100,
-    Math.round((streak.todayExercises / Math.max(1, dailyGoal)) * 100),
+    Math.round((streak.todayQuestions / Math.max(1, dailyGoal)) * 100),
   );
 
   return (
@@ -131,7 +131,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {streak.todayActive
-                ? `Today: ${streak.todayExercises} of ${dailyGoal} target question(s) · ${streak.todayMinutes} min studied`
+                ? `Today: ${streak.todayQuestions} of ${dailyGoal} target question(s) · ${streak.todayMinutes} min studied`
                 : `Daily target: ${dailyGoal} question(s) · Click any day below or save today's check-in`}
             </p>
           </div>
@@ -176,7 +176,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="text-slate-600 dark:text-slate-400 font-medium">
-            Today&apos;s Goal Progress ({streak.todayExercises} / {dailyGoal} question(s))
+            Today&apos;s Goal Progress ({streak.todayQuestions} / {dailyGoal} question(s))
           </span>
           <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {todayProgressPct}%
@@ -210,7 +210,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
                 key={day.date}
                 type="button"
                 onClick={() => setSelectedDate(day.date)}
-                aria-label={`${day.date}: ${day.exercisesSolved} question(s), ${day.minutesSpent} minutes`}
+                aria-label={`${day.date}: ${day.questionsSolved} question(s), ${day.minutesSpent} minutes`}
                 aria-pressed={isSelected}
                 className={`pro-btn py-2 px-1 rounded-lg border text-center flex flex-col items-center justify-center gap-0.5 ${tileClasses} ${
                   isSelected
@@ -225,7 +225,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
                   {day.dayNum}
                 </span>
                 <span className="text-[10px] font-mono tabular-nums opacity-90 leading-none">
-                  {day.active ? `${day.exercisesSolved}q` : '·'}
+                  {day.active ? `${day.questionsSolved}q` : '·'}
                 </span>
               </button>
             );
@@ -251,7 +251,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
           <div className="font-mono">
             Selected: {selectedDate}
             {selectedCell?.active
-              ? ` · ${selectedCell.exercisesSolved} question(s) · ${selectedCell.minutesSpent}m${
+              ? ` · ${selectedCell.questionsSolved} question(s) · ${selectedCell.minutesSpent}m${
                   selectedCell.focusTopic ? ` · ${selectedCell.focusTopic}` : ''
                 }`
               : ' · No check-in yet'}
@@ -312,18 +312,18 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({
 
           <div className="sm:col-span-2">
             <label
-              htmlFor="daily-progress-exercises"
+              htmlFor="daily-progress-questions"
               className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
             >
               Question(s)
             </label>
             <input
-              id="daily-progress-exercises"
+              id="daily-progress-questions"
               type="number"
               min={0}
               max={2000}
-              value={exercisesInput}
-              onChange={(e) => setExercisesInput(e.target.value)}
+              value={questionsInput}
+              onChange={(e) => setQuestionsInput(e.target.value)}
               className="w-full px-2.5 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>

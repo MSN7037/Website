@@ -20,14 +20,14 @@ export const CourseSettingsModal: React.FC<CourseSettingsModalProps> = ({
   onClose,
 }) => {
   const [courseTitle, setCourseTitle] = useState(profile.courseTitle);
-  const [dailyGoal, setDailyGoal] = useState(String(profile.dailyExerciseGoal));
+  const [dailyGoal, setDailyGoal] = useState(String(profile.dailyQuestionGoal));
   const [targetDate, setTargetDate] = useState(profile.targetCompletionDate);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setCourseTitle(profile.courseTitle);
-    setDailyGoal(String(profile.dailyExerciseGoal));
+    setDailyGoal(String(profile.dailyQuestionGoal));
     setTargetDate(profile.targetCompletionDate);
     setError(null);
   }, [open, profile]);
@@ -43,7 +43,7 @@ export const CourseSettingsModal: React.FC<CourseSettingsModalProps> = ({
       return;
     }
     if (!Number.isInteger(parsedGoal) || parsedGoal < 1 || parsedGoal > 500) {
-      setError('Daily exercise goal must be a whole number between 1 and 500.');
+      setError('Daily question goal must be a whole number between 1 and 500.');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
@@ -54,7 +54,7 @@ export const CourseSettingsModal: React.FC<CourseSettingsModalProps> = ({
     onSave({
       ...profile,
       courseTitle: trimmed,
-      dailyExerciseGoal: parsedGoal,
+      dailyQuestionGoal: parsedGoal,
       targetCompletionDate: targetDate,
     });
     onClose();
@@ -118,7 +118,7 @@ export const CourseSettingsModal: React.FC<CourseSettingsModalProps> = ({
                 htmlFor="settings-daily-goal"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Daily Exercise Goal
+                Daily Question Goal
               </label>
               <input
                 id="settings-daily-goal"

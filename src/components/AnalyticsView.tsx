@@ -21,7 +21,7 @@ interface AnalyticsViewProps {
 interface GeminiAnalysis {
   headline: string;
   bottleneckChapter: string;
-  recommendedDailyExercises: number;
+  recommendedDailyQuestions: number;
   recommendations: string[];
 }
 
@@ -127,7 +127,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   Syllabus Efficiency Diagnosis
                 </h3>
                 <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                  Suggested Pace: {analysis.recommendedDailyExercises} exercises/day
+                  Suggested Pace: {analysis.recommendedDailyQuestions} questions/day
                 </span>
               </div>
               <p className="text-sm text-slate-700 dark:text-slate-300">{analysis.headline}</p>
@@ -207,7 +207,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                       {log.chapterTitle}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200">
-                      {log.exercisesCompleted}
+                      {log.questionsCompleted}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums text-xs text-slate-800 dark:text-slate-200">
                       {log.accuracyPct}%

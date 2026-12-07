@@ -25,10 +25,10 @@ export function exportProgressPdf(
   // Summary KPIs
   autoTable(doc, {
     startY: 84,
-    head: [['Syllabus Done', 'Exercises Solved', 'Academic Efficiency', 'Weighted Mastery', 'Study Time']],
+    head: [['Syllabus Done', 'Questions Solved', 'Academic Efficiency', 'Weighted Mastery', 'Study Time']],
     body: [[
       `${metrics.syllabusPct}%`,
-      `${metrics.completedExercises} / ${metrics.totalExercises}`,
+      `${metrics.completedQuestions} / ${metrics.totalQuestions}`,
       `${metrics.academicEfficiencyScore}% (${metrics.efficiencyBand})`,
       `${metrics.weightedMasteryPct}%`,
       `${roundToOneDecimal(metrics.totalStudyMinutes / 60)} hrs (${metrics.currentStreakDays}d streak)`,
@@ -48,15 +48,15 @@ export function exportProgressPdf(
 
   autoTable(doc, {
     startY: afterSummaryY + 34,
-    head: [['Chapter', 'Topic', 'Exercises', 'Done %', 'Mastery', 'Target Date']],
+    head: [['Chapter', 'Topic', 'Questions', 'Done %', 'Mastery', 'Target Date']],
     body: [...chapters]
       .sort((a, b) => a.order - b.order)
       .map((ch) => {
-        const pct = ch.totalExercises > 0 ? roundToOneDecimal((ch.completedExercises / ch.totalExercises) * 100) : 0;
+        const pct = ch.totalQuestions > 0 ? roundToOneDecimal((ch.completedQuestions / ch.totalQuestions) * 100) : 0;
         return [
           ch.title,
           ch.topic,
-          `${ch.completedExercises} / ${ch.totalExercises}`,
+          `${ch.completedQuestions} / ${ch.totalQuestions}`,
           `${pct}%`,
           `${ch.masteryRating}%`,
           ch.targetDate,
@@ -83,7 +83,7 @@ export function exportProgressPdf(
       .map((l) => [
         l.date,
         l.chapterTitle,
-        String(l.exercisesCompleted),
+        String(l.questionsCompleted),
         `${l.accuracyPct}%`,
         `${l.minutesSpent}m`,
         l.notes || '-',

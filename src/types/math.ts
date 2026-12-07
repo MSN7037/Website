@@ -2,7 +2,7 @@ export type ChapterStatus = 'not_started' | 'in_progress' | 'completed';
 
 export interface CourseProfile {
   courseTitle: string;
-  dailyExerciseGoal: number;
+  dailyQuestionGoal: number;
   targetCompletionDate: string; // YYYY-MM-DD
   theme: 'light' | 'dark';
 }
@@ -12,8 +12,8 @@ export interface MathChapter {
   order: number;
   title: string;
   topic: string;
-  totalExercises: number;
-  completedExercises: number;
+  totalQuestions: number;
+  completedQuestions: number;
   masteryRating: number; // 0-100
   status: ChapterStatus;
   targetDate: string; // YYYY-MM-DD
@@ -25,7 +25,7 @@ export interface StudyLog {
   chapterId: string;
   chapterTitle: string;
   date: string; // YYYY-MM-DD
-  exercisesCompleted: number;
+  questionsCompleted: number;
   accuracyPct: number; // 0-100
   minutesSpent: number;
   notes: string;
@@ -33,7 +33,7 @@ export interface StudyLog {
 
 export interface DailyProgressRecord {
   date: string; // YYYY-MM-DD
-  exercisesSolved: number;
+  questionsSolved: number;
   minutesSpent: number;
   goalTarget: number;
   goalMet: boolean;
@@ -47,7 +47,7 @@ export interface StreakDayCell {
   date: string;
   shortDay: string;
   dayNum: string;
-  exercisesSolved: number;
+  questionsSolved: number;
   minutesSpent: number;
   goalMet: boolean;
   active: boolean;
@@ -62,7 +62,7 @@ export interface StreakSummary {
   longestStreakDays: number;
   totalActiveDays: number;
   todayActive: boolean;
-  todayExercises: number;
+  todayQuestions: number;
   todayMinutes: number;
   todayGoalMet: boolean;
   streakAtRisk: boolean;
@@ -86,10 +86,10 @@ export interface FormulaFlashcard {
 export interface TrendPoint {
   date: string;
   label: string;
-  exercisesSolved: number;
+  questionsSolved: number;
   minutesSpent: number;
   accuracyPct: number | null;
-  cumulativeExercises: number;
+  cumulativeQuestions: number;
   cumulativePct: number;
 }
 
@@ -99,16 +99,16 @@ export interface CourseMetrics {
   totalChapters: number;
   completedChapters: number;
   inProgressChapters: number;
-  totalExercises: number;
-  completedExercises: number;
-  remainingExercises: number;
+  totalQuestions: number;
+  completedQuestions: number;
+  remainingQuestions: number;
   syllabusPct: number;
   weightedMasteryPct: number;
   totalStudyMinutes: number;
   avgAccuracyPct: number;
   activeStudyDays: number;
   currentStreakDays: number;
-  avgExercisesPerActiveDay: number;
+  avgQuestionsPerActiveDay: number;
   academicEfficiencyScore: number;
   efficiencyBand: EfficiencyBand;
   efficiencyBreakdown: {
