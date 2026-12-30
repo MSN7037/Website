@@ -1,6 +1,6 @@
 {
-  "name": "EulerLedger — Mathematics Progress & Efficiency Tracker",
-  "description": "Track mathematics course chapters, exercises, syllabus completion, academic efficiency, and historical study trends with cloud sync, PDF/CSV exports, Google Workspace integration, and an AI math tutor.",
+  "name": "CytoLab — Single-Celled Organism Simulation Laboratory",
+  "description": "Biophysically grounded virtual microscopy laboratory for observing, feeding, mutating, and experimenting with competing single-celled organisms with full environmental control and automatic local persistence.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
